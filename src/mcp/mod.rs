@@ -1,0 +1,371 @@
+pub mod prompts;
+pub mod resources;
+pub mod tools;
+
+use rmcp::{
+    ErrorData as McpError, RoleServer, ServerHandler, handler::server::wrapper::Parameters,
+    model::*, service::RequestContext, tool, tool_handler, tool_router,
+};
+use serde_json::json;
+
+use crate::models::entity::CreateEntityParams;
+use crate::models::entity_relation::CreateRelationParams;
+use crate::models::entity_type::CreateEntityTypeParams;
+use crate::services::entity_service::EntityService;
+use crate::services::relation_service::RelationService;
+use crate::services::search_service::SearchService;
+use crate::services::type_service::TypeService;
+
+use tools::{
+    CreateEntityToolParams, CreateEntityTypeToolParams, CreateRelationToolParams,
+    GetEntityParams, RemoveRelationParams, SearchEntitiesParams,
+    UpdateEntityToolParams, UpdateEntityTypeToolParams, UpsertEntityParams, internal_error,
+    json_result,
+};
+
+#[derive(Clone)]
+pub struct McpServer {
+    pub entity_service: EntityService,
+    pub relation_service: RelationService,
+    pub search_service: SearchService,
+    pub type_service: TypeService,
+}
+
+fn text_result(json: String) -> CallToolResult {
+    CallToolResult::success(vec![Content::text(json)])
+}
+
+#[tool_router]
+impl McpServer {
+    #[tool(description = "Retrieve a specific entity by ID, including its relations and type")]
+    async fn get_entity(
+        &self,
+        Parameters(params): Parameters<GetEntityParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let id: uuid::Uuid =
+            params.entity_id.parse().map_err(|_| internal_error("Invalid entity_id UUID format"))?;
+
+        let result = self
+            .entity_service
+            .get_by_id(id)
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        match result {
+            Some(entity_with_relations) => Ok(text_result(json_result(&entity_with_relations))),
+            None => Err(internal_error("Entity not found")),
+        }
+    }
+
+    #[tool(description = "Search entities by text and semantic similarity. Supports filtering by type or category")]
+    async fn search_entities(
+        &self,
+        Parameters(params): Parameters<SearchEntitiesParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let limit = params.limit.unwrap_or(10).min(50);
+
+        let results = self
+            .search_service
+            .search(
+                &params.query,
+                params.type_name.as_deref(),
+                params.category.as_deref(),
+                limit,
+            )
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        Ok(text_result(json_result(&results)))
+    }
+
+    #[tool(description = "Create a new entity of a given type. An embedding is generated in the background")]
+    async fn create_entity(
+        &self,
+        Parameters(params): Parameters<CreateEntityToolParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let result = self
+            .entity_service
+            .create(CreateEntityParams {
+                type_name: params.type_name.clone(),
+                title: params.title.clone(),
+                content_json: params.content,
+                metadata_json: params.metadata,
+            })
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        Ok(text_result(json_result(&result)))
+    }
+
+    #[tool(description = "Update an existing entity. Only provided fields are changed")]
+    async fn update_entity(
+        &self,
+        Parameters(params): Parameters<UpdateEntityToolParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let id: uuid::Uuid =
+            params.entity_id.parse().map_err(|_| internal_error("Invalid entity_id UUID format"))?;
+
+        let result = self
+            .entity_service
+            .update(id, params.content, params.metadata)
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        match result {
+            Some(entity) => Ok(text_result(json_result(&entity))),
+            None => Err(internal_error("Entity not found")),
+        }
+    }
+
+    #[tool(description = "Search for an existing entity by title and type, update if found, create if not")]
+    async fn upsert_entity(
+        &self,
+        Parameters(params): Parameters<UpsertEntityParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let existing = self
+            .search_service
+            .search(&params.title, Some(&params.type_name), None, 1)
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        if let Some(entity) = existing.into_iter().next() {
+            let updated = self
+                .entity_service
+                .update(entity.id, params.content, params.metadata)
+                .await
+                .map_err(|e| internal_error(e.to_string()))?;
+
+            Ok(text_result(json_result(&updated)))
+        } else {
+            let created = self
+                .entity_service
+                .create(CreateEntityParams {
+                    type_name: params.type_name.clone(),
+                    title: params.title.clone(),
+                    content_json: params.content,
+                    metadata_json: params.metadata,
+                })
+                .await
+                .map_err(|e| internal_error(e.to_string()))?;
+
+            Ok(text_result(json_result(&created)))
+        }
+    }
+
+    #[tool(description = "Create a relationship between two entities")]
+    async fn create_relation(
+        &self,
+        Parameters(params): Parameters<CreateRelationToolParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let source_id: uuid::Uuid = params
+            .source_entity_id
+            .parse()
+            .map_err(|_| internal_error("Invalid source_entity_id UUID format"))?;
+        let target_id: uuid::Uuid = params
+            .target_entity_id
+            .parse()
+            .map_err(|_| internal_error("Invalid target_entity_id UUID format"))?;
+
+        let result = self
+            .relation_service
+            .create(CreateRelationParams {
+                source_entity_id: source_id,
+                target_entity_id: target_id,
+                relation_type: params.relation_type.clone(),
+            })
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        Ok(text_result(json_result(&result)))
+    }
+
+    #[tool(description = "Remove a relationship by ID")]
+    async fn remove_relation(
+        &self,
+        Parameters(params): Parameters<RemoveRelationParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let id: uuid::Uuid =
+            params.relation_id.parse().map_err(|_| internal_error("Invalid relation_id UUID format"))?;
+
+        let deleted = self
+            .relation_service
+            .delete(id)
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        if deleted {
+            Ok(text_result(
+                json!({"status": "deleted", "relation_id": params.relation_id}).to_string(),
+            ))
+        } else {
+            Err(internal_error("Relation not found"))
+        }
+    }
+
+    #[tool(description = "List all available entity types with their categories and schemas")]
+    async fn list_entity_types(&self) -> Result<CallToolResult, McpError> {
+        let types = self
+            .type_service
+            .list_all()
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        Ok(text_result(json_result(&types)))
+    }
+
+    #[tool(description = "Create a new entity type with optional JSON Schema for validation")]
+    async fn create_entity_type(
+        &self,
+        Parameters(params): Parameters<CreateEntityTypeToolParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let result = self
+            .type_service
+            .create(CreateEntityTypeParams {
+                name: params.name.clone(),
+                category: params.category.clone(),
+                description: params.description,
+                schema_json: params.schema,
+            })
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        Ok(text_result(json_result(&result)))
+    }
+
+    #[tool(description = "Update an existing entity type's description and/or schema")]
+    async fn update_entity_type(
+        &self,
+        Parameters(params): Parameters<UpdateEntityTypeToolParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let id: uuid::Uuid =
+            params.type_id.parse().map_err(|_| internal_error("Invalid type_id UUID format"))?;
+
+        let result = self
+            .type_service
+            .update(id, params.description.as_deref(), params.schema.as_ref())
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        match result {
+            Some(entity_type) => Ok(text_result(json_result(&entity_type))),
+            None => Err(internal_error("Entity type not found")),
+        }
+    }
+}
+
+#[tool_handler]
+impl ServerHandler for McpServer {
+    fn get_info(&self) -> ServerInfo {
+        ServerInfo::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_resources()
+                .enable_prompts()
+                .build(),
+        )
+        .with_server_info(Implementation::new("EntityOS", "0.1.0"))
+        .with_instructions("Use EntityOS to persist and retrieve knowledge through entities, types, and relationships. Search before creating to avoid duplicates.")
+    }
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, McpError> {
+        Ok(ListResourcesResult {
+            resources: vec![
+                RawResource::new("entity://ontology", "ontology")
+                    .with_description("EntityOS ontology — types, categories, and relation kinds")
+                    .no_annotation(),
+                RawResource::new("entity://types", "types")
+                    .with_description("All entity types with their schemas")
+                    .no_annotation(),
+                RawResource::new("entity://schema", "schema")
+                    .with_description("Domain schemas for all entity types")
+                    .no_annotation(),
+                RawResource::new("entity://recent", "recent")
+                    .with_description("Recently modified entities")
+                    .no_annotation(),
+                RawResource::new("entity://graph", "graph")
+                    .with_description("Graph overview and statistics")
+                    .no_annotation(),
+            ],
+            next_cursor: None,
+            meta: None,
+        })
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResult, McpError> {
+        let content = match request.uri.as_str() {
+            "entity://ontology" => resources::ontology_resource(&self.type_service).await,
+            "entity://types" => resources::types_resource(&self.type_service).await,
+            "entity://schema" => resources::schema_resource(&self.type_service).await,
+            "entity://recent" => resources::recent_resource(&self.search_service).await,
+            "entity://graph" => {
+                resources::graph_resource(&self.type_service, &self.search_service).await
+            }
+            _ => {
+                return Err(McpError::resource_not_found(
+                    "resource_not_found",
+                    Some(json!({"uri": request.uri})),
+                ));
+            }
+        };
+
+        Ok(ReadResourceResult::new(vec![ResourceContents::text(
+            &content,
+            &request.uri,
+        )]))
+    }
+
+    async fn list_resource_templates(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourceTemplatesResult, McpError> {
+        Ok(ListResourceTemplatesResult {
+            resource_templates: vec![],
+            next_cursor: None,
+            meta: None,
+        })
+    }
+
+    async fn list_prompts(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListPromptsResult, McpError> {
+        Ok(ListPromptsResult {
+            prompts: vec![Prompt::new(
+                "entityos_guide",
+                Some("Get guidance on how to use EntityOS effectively"),
+                Some(vec![]),
+            )],
+            next_cursor: None,
+            meta: None,
+        })
+    }
+
+    async fn get_prompt(
+        &self,
+        request: GetPromptRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<GetPromptResult, McpError> {
+        match request.name.as_str() {
+            "entityos_guide" => {
+                let content = prompts::guide_prompt(&self.type_service).await;
+                Ok(GetPromptResult::new(vec![PromptMessage::new_text(
+                    PromptMessageRole::User,
+                    content,
+                )]))
+            }
+            _ => Err(McpError::invalid_request(
+                "prompt_not_found",
+                Some(json!({"name": request.name})),
+            )),
+        }
+    }
+}

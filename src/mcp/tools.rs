@@ -1,0 +1,108 @@
+use rmcp::{ErrorData as McpError, schemars};
+use serde::Deserialize;
+use serde_json::json;
+
+
+pub fn internal_error(msg: impl Into<String>) -> McpError {
+    let msg: String = msg.into();
+    McpError::internal_error("internal_error", Some(json!({"error": msg})))
+}
+
+pub fn json_result(value: &impl serde::Serialize) -> String {
+    serde_json::to_string_pretty(value).unwrap_or_default()
+}
+
+// ---------- Tool parameter structs ----------
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct GetEntityParams {
+    #[schemars(description = "UUID of the entity to retrieve")]
+    pub entity_id: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct SearchEntitiesParams {
+    #[schemars(description = "Search query text")]
+    pub query: String,
+    #[schemars(description = "Filter by entity type name (e.g. 'task', 'note')")]
+    pub type_name: Option<String>,
+    #[schemars(description = "Filter by category: 'knowledge' or 'operational'")]
+    pub category: Option<String>,
+    #[schemars(description = "Maximum number of results (default 10)")]
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct CreateEntityToolParams {
+    #[schemars(description = "Entity type name (e.g. 'task', 'note', 'recipe')")]
+    pub type_name: String,
+    #[schemars(description = "Human-readable title")]
+    pub title: String,
+    #[schemars(description = "Domain-specific content as JSON")]
+    pub content: Option<serde_json::Value>,
+    #[schemars(description = "Operational metadata (tags, importance, source)")]
+    pub metadata: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct UpdateEntityToolParams {
+    #[schemars(description = "UUID of the entity to update")]
+    pub entity_id: String,
+    #[schemars(description = "New domain-specific content (merged with existing)")]
+    pub content: Option<serde_json::Value>,
+    #[schemars(description = "New metadata (merged with existing)")]
+    pub metadata: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct UpsertEntityParams {
+    #[schemars(description = "Entity type name")]
+    pub type_name: String,
+    #[schemars(description = "Human-readable title")]
+    pub title: String,
+    #[schemars(description = "Domain-specific content as JSON")]
+    pub content: Option<serde_json::Value>,
+    #[schemars(description = "Operational metadata")]
+    pub metadata: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct CreateRelationToolParams {
+    #[schemars(description = "UUID of the source entity")]
+    pub source_entity_id: String,
+    #[schemars(description = "UUID of the target entity")]
+    pub target_entity_id: String,
+    #[schemars(description = "Relation type (belongs_to, references, depends_on, etc.)")]
+    pub relation_type: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct RemoveRelationParams {
+    #[schemars(description = "UUID of the relation to remove")]
+    pub relation_id: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct ListEntityTypesParams;
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct CreateEntityTypeToolParams {
+    #[schemars(description = "Unique type name (e.g. 'task', 'recipe')")]
+    pub name: String,
+    #[schemars(description = "Category: 'knowledge' or 'operational'")]
+    pub category: String,
+    #[schemars(description = "Description of the entity type")]
+    pub description: Option<String>,
+    #[schemars(description = "JSON Schema for validating entity content")]
+    pub schema: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct UpdateEntityTypeToolParams {
+    #[schemars(description = "UUID of the entity type to update")]
+    pub type_id: String,
+    #[schemars(description = "New description")]
+    pub description: Option<String>,
+    #[schemars(description = "New JSON Schema")]
+    pub schema: Option<serde_json::Value>,
+}

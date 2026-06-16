@@ -1,0 +1,14 @@
+[database]
+url = "postgres://postgres:postgres@localhost:5432/entityos_dev"
+
+[server]
+host = "0.0.0.0"
+port = 3000
+
+[mcp]
+name = "EntityOS"
+version = "0.1.0"
+
+[openai]
+api_key = ""
+model = ""

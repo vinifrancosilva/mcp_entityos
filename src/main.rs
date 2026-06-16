@@ -1,11 +1,9 @@
-mod config;
-mod db;
-mod mcp;
-mod models;
-mod repositories;
-mod services;
-
 use anyhow::Context;
+use mcp_entityos::config;
+use mcp_entityos::db;
+use mcp_entityos::mcp;
+use mcp_entityos::repositories;
+use mcp_entityos::services;
 use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
 };

@@ -19,15 +19,13 @@ impl RelationRepository {
         sqlx::query_as::<_, EntityRelation>(
             r#"INSERT INTO entity_relations (source_entity_id, target_entity_id, relation_type)
                VALUES ($1, $2, $3)
-               ON CONFLICT (source_entity_id, target_entity_id, relation_type) DO NOTHING
                RETURNING *"#,
         )
         .bind(params.source_entity_id)
         .bind(params.target_entity_id)
         .bind(&params.relation_type)
-        .fetch_optional(&self.pool)
+        .fetch_one(&self.pool)
         .await
-        .map(|r| r.expect("relation should exist after insert"))
     }
 
     pub async fn delete(&self, id: Uuid) -> Result<bool, sqlx::Error> {

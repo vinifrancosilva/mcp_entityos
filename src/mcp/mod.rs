@@ -38,7 +38,7 @@ fn text_result(json: String) -> CallToolResult {
 #[tool_router]
 impl McpServer {
     #[tool(description = "Retrieve a specific entity by ID, including its relations and type")]
-    async fn get_entity(
+    pub async fn get_entity(
         &self,
         Parameters(params): Parameters<GetEntityParams>,
     ) -> Result<CallToolResult, McpError> {
@@ -58,7 +58,7 @@ impl McpServer {
     }
 
     #[tool(description = "Search entities by text and semantic similarity. Supports filtering by type or category")]
-    async fn search_entities(
+    pub async fn search_entities(
         &self,
         Parameters(params): Parameters<SearchEntitiesParams>,
     ) -> Result<CallToolResult, McpError> {
@@ -79,7 +79,7 @@ impl McpServer {
     }
 
     #[tool(description = "Create a new entity of a given type. An embedding is generated in the background")]
-    async fn create_entity(
+    pub async fn create_entity(
         &self,
         Parameters(params): Parameters<CreateEntityToolParams>,
     ) -> Result<CallToolResult, McpError> {
@@ -98,7 +98,7 @@ impl McpServer {
     }
 
     #[tool(description = "Update an existing entity. Only provided fields are changed")]
-    async fn update_entity(
+    pub async fn update_entity(
         &self,
         Parameters(params): Parameters<UpdateEntityToolParams>,
     ) -> Result<CallToolResult, McpError> {
@@ -118,7 +118,7 @@ impl McpServer {
     }
 
     #[tool(description = "Search for an existing entity by title and type, update if found, create if not")]
-    async fn upsert_entity(
+    pub async fn upsert_entity(
         &self,
         Parameters(params): Parameters<UpsertEntityParams>,
     ) -> Result<CallToolResult, McpError> {
@@ -153,7 +153,7 @@ impl McpServer {
     }
 
     #[tool(description = "Create a relationship between two entities")]
-    async fn create_relation(
+    pub async fn create_relation(
         &self,
         Parameters(params): Parameters<CreateRelationToolParams>,
     ) -> Result<CallToolResult, McpError> {
@@ -180,7 +180,7 @@ impl McpServer {
     }
 
     #[tool(description = "Remove a relationship by ID")]
-    async fn remove_relation(
+    pub async fn remove_relation(
         &self,
         Parameters(params): Parameters<RemoveRelationParams>,
     ) -> Result<CallToolResult, McpError> {
@@ -203,7 +203,7 @@ impl McpServer {
     }
 
     #[tool(description = "List all available entity types with their categories and schemas")]
-    async fn list_entity_types(&self) -> Result<CallToolResult, McpError> {
+    pub async fn list_entity_types(&self) -> Result<CallToolResult, McpError> {
         let types = self
             .type_service
             .list_all()
@@ -214,7 +214,7 @@ impl McpServer {
     }
 
     #[tool(description = "Create a new entity type with optional JSON Schema for validation")]
-    async fn create_entity_type(
+    pub async fn create_entity_type(
         &self,
         Parameters(params): Parameters<CreateEntityTypeToolParams>,
     ) -> Result<CallToolResult, McpError> {
@@ -233,7 +233,7 @@ impl McpServer {
     }
 
     #[tool(description = "Update an existing entity type's description and/or schema")]
-    async fn update_entity_type(
+    pub async fn update_entity_type(
         &self,
         Parameters(params): Parameters<UpdateEntityTypeToolParams>,
     ) -> Result<CallToolResult, McpError> {

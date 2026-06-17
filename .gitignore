@@ -2,3 +2,4 @@
 *.tar*
 config.toml
 quadlets/
+*.container

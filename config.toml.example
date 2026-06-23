@@ -1,3 +1,15 @@
+# EntityOS Configuration
+# All fields can be overridden via environment variables.
+# If config.toml is not found, the following env vars are required/supported:
+#
+#   DATABASE_URL   — PostgreSQL connection string (required if no config.toml)
+#   SERVER_HOST    — Host to bind (default: 0.0.0.0)
+#   SERVER_PORT    — Port to listen on (default: 3000)
+#   OPENAI_API_KEY — OpenAI API key for embeddings (optional)
+#   OPENAI_MODEL   — OpenAI embedding model (default: text-embedding-3-small)
+#
+# Env vars always take precedence over values in this file.
+
 [database]
 url = "postgres://postgres:postgres@localhost:5432/entityos_dev"
 
@@ -11,4 +23,4 @@ version = "0.1.0"
 
 [openai]
 api_key = ""
-model = ""
+model = "text-embedding-3-small"

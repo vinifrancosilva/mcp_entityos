@@ -15,8 +15,8 @@ async fn main() -> anyhow::Result<()> {
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
         .init();
 
-    let config = config::Config::from_file("config.toml")
-        .context("Failed to load config.toml")?;
+    let config = config::Config::from_env_or_file("config.toml")
+        .context("Failed to load config")?;
 
     let pool = db::connect(&config.database.url)
         .await

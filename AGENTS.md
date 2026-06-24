@@ -826,3 +826,102 @@ Every design decision should optimize for:
 * relationship density
 * agent usability
 
+---
+
+# Implementation Status & Roadmap
+
+## Current State
+
+EntityOS is implemented as a Rust MCP server (`mcp_entityos`) with:
+
+* PostgreSQL + pgvector backend
+* Axum + Tokio runtime (async)
+* 9 MCP Tools (CRUD operations)
+* 5 MCP Resources (discovery & introspection)
+* 1 MCP Prompt (agent guidance)
+* Streamable HTTP transport
+* 17 entity types seeded (7 operational + 10 knowledge)
+* Comprehensive test suite (integration + unit tests)
+
+---
+
+## Suggested Improvements / Next Steps
+
+### 1. Schema Validation
+
+The `schema_json` of entity types defines a JSON Schema, but there is **no validation** of `content_json` during creation/update. Implement validation using `jsonschema` or similar.
+
+**Priority:** Medium | **Impact:** Data integrity
+
+---
+
+### 2. Pagination & Cursor Support in Resources
+
+`list_resources` and `list_prompts` accept `PaginatedRequestParams`, but `next_cursor` is always `None`. Resources like `entity://recent` should support pagination for large datasets.
+
+**Priority:** Low | **Impact:** UX / Discovery
+
+---
+
+### 3. Entity Deletion
+
+No tool exists to delete entities. Support for removing obsolete or incorrect information would improve data hygiene.
+
+**Priority:** Medium | **Impact:** Maintenance
+
+---
+
+### 4. Graph Traversal
+
+The `search_service` only supports text + semantic search. No support for graph traversal (e.g., "find entities related to X via relation Y"). A tool like `get_related_entities` or `traverse_graph` would be valuable.
+
+**Priority:** High | **Impact:** Knowledge discovery
+
+---
+
+### 5. Multiple Embedding Providers
+
+Currently only OpenAI. Support for local models (e.g., Ollama, sentence-transformers) would enable offline usage and compliance in restricted environments.
+
+**Priority:** Medium | **Impact:** Deployment flexibility
+
+---
+
+### 6. Environment Variable Configuration
+
+Currently `openai_api_key` supports env var override, but database URL, host, and port require `config.toml`. Add env var support for all configuration to improve container deployment.
+
+**Priority:** Low | **Impact:** DevOps
+
+---
+
+### 7. Full-Text Search Improvements
+
+Text search uses `ILIKE '%query%'` without relevance ranking. Switch to PostgreSQL `tsvector`/`tsquery` for proper full-text search. Semantic search should support filtering by `type_name` or `category`.
+
+**Priority:** Medium | **Impact:** Search quality
+
+---
+
+### 8. Authentication & Rate Limiting
+
+No authentication or rate limiting on the HTTP server. Production deployments require both.
+
+**Priority:** High | **Impact:** Security / Scalability
+
+---
+
+### 9. Observability
+
+Add Prometheus metrics, distributed tracing (OpenTelemetry), and richer structured logging.
+
+**Priority:** Medium | **Impact:** Operations
+
+---
+
+### 10. Docker Compose Test Setup
+
+Tests currently require external PostgreSQL (`entityos_test`). A `docker-compose.yml` would simplify test execution.
+
+**Priority:** Low | **Impact:** Developer experience
+

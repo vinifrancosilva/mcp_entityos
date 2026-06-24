@@ -20,7 +20,7 @@ use tools::{
     CreateEntityToolParams, CreateEntityTypeToolParams, CreateRelationToolParams,
     GetEntityParams, RemoveRelationParams, SearchEntitiesParams,
     UpdateEntityToolParams, UpdateEntityTypeToolParams, UpsertEntityParams, internal_error,
-    json_result,
+    json_result_safe,
 };
 
 #[derive(Clone)]
@@ -52,7 +52,7 @@ impl McpServer {
             .map_err(|e| internal_error(e.to_string()))?;
 
         match result {
-            Some(entity_with_relations) => Ok(text_result(json_result(&entity_with_relations))),
+            Some(entity_with_relations) => Ok(text_result(json_result_safe(&entity_with_relations))),
             None => Err(internal_error("Entity not found")),
         }
     }
@@ -75,7 +75,7 @@ impl McpServer {
             .await
             .map_err(|e| internal_error(e.to_string()))?;
 
-        Ok(text_result(json_result(&results)))
+        Ok(text_result(json_result_safe(&results)))
     }
 
     #[tool(description = "Create a new entity of a given type. An embedding is generated in the background")]
@@ -94,7 +94,7 @@ impl McpServer {
             .await
             .map_err(|e| internal_error(e.to_string()))?;
 
-        Ok(text_result(json_result(&result)))
+        Ok(text_result(json_result_safe(&result)))
     }
 
     #[tool(description = "Update an existing entity. Only provided fields are changed")]
@@ -112,7 +112,7 @@ impl McpServer {
             .map_err(|e| internal_error(e.to_string()))?;
 
         match result {
-            Some(entity) => Ok(text_result(json_result(&entity))),
+            Some(entity) => Ok(text_result(json_result_safe(&entity))),
             None => Err(internal_error("Entity not found")),
         }
     }
@@ -135,7 +135,7 @@ impl McpServer {
                 .await
                 .map_err(|e| internal_error(e.to_string()))?;
 
-            Ok(text_result(json_result(&updated)))
+            Ok(text_result(json_result_safe(&updated)))
         } else {
             let created = self
                 .entity_service
@@ -148,7 +148,7 @@ impl McpServer {
                 .await
                 .map_err(|e| internal_error(e.to_string()))?;
 
-            Ok(text_result(json_result(&created)))
+            Ok(text_result(json_result_safe(&created)))
         }
     }
 
@@ -176,7 +176,7 @@ impl McpServer {
             .await
             .map_err(|e| internal_error(e.to_string()))?;
 
-        Ok(text_result(json_result(&result)))
+        Ok(text_result(json_result_safe(&result)))
     }
 
     #[tool(description = "Remove a relationship by ID")]
@@ -210,7 +210,7 @@ impl McpServer {
             .await
             .map_err(|e| internal_error(e.to_string()))?;
 
-        Ok(text_result(json_result(&types)))
+        Ok(text_result(json_result_safe(&types)))
     }
 
     #[tool(description = "Create a new entity type with optional JSON Schema for validation")]
@@ -229,7 +229,7 @@ impl McpServer {
             .await
             .map_err(|e| internal_error(e.to_string()))?;
 
-        Ok(text_result(json_result(&result)))
+        Ok(text_result(json_result_safe(&result)))
     }
 
     #[tool(description = "Update an existing entity type's description and/or schema")]
@@ -247,7 +247,7 @@ impl McpServer {
             .map_err(|e| internal_error(e.to_string()))?;
 
         match result {
-            Some(entity_type) => Ok(text_result(json_result(&entity_type))),
+            Some(entity_type) => Ok(text_result(json_result_safe(&entity_type))),
             None => Err(internal_error("Entity type not found")),
         }
     }

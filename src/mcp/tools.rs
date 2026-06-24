@@ -8,8 +8,12 @@ pub fn internal_error(msg: impl Into<String>) -> McpError {
     McpError::internal_error("internal_error", Some(json!({"error": msg})))
 }
 
-pub fn json_result(value: &impl serde::Serialize) -> String {
-    serde_json::to_string_pretty(value).unwrap_or_default()
+pub fn json_result(value: &impl serde::Serialize) -> Result<String, serde_json::Error> {
+    serde_json::to_string_pretty(value)
+}
+
+pub fn json_result_safe(value: &impl serde::Serialize) -> String {
+    json_result(value).unwrap_or_else(|_| "{}".to_string())
 }
 
 // ---------- Tool parameter structs ----------
@@ -105,4 +109,10 @@ pub struct UpdateEntityTypeToolParams {
     pub description: Option<String>,
     #[schemars(description = "New JSON Schema")]
     pub schema: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct DeleteEntityParams {
+    #[schemars(description = "UUID of the entity to delete")]
+    pub entity_id: String,
 }

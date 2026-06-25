@@ -52,7 +52,16 @@ impl TypeRepository {
         description: Option<&str>,
         schema_json: Option<&serde_json::Value>,
     ) -> Result<Option<EntityType>, sqlx::Error> {
-        let current = match self.get_by_id(id).await? {
+        let mut tx = self.pool.begin().await?;
+
+        let current = sqlx::query_as::<_, EntityType>(
+            "SELECT * FROM entity_types WHERE id = $1 FOR UPDATE",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let current = match current {
             Some(t) => t,
             None => return Ok(None),
         };
@@ -60,7 +69,7 @@ impl TypeRepository {
         let description = description.unwrap_or(&current.description);
         let schema = schema_json.unwrap_or(&current.schema_json);
 
-        sqlx::query_as::<_, EntityType>(
+        let result = sqlx::query_as::<_, EntityType>(
             r#"UPDATE entity_types SET description = $2, schema_json = $3
                WHERE id = $1
                RETURNING *"#,
@@ -68,7 +77,10 @@ impl TypeRepository {
         .bind(id)
         .bind(description)
         .bind(schema)
-        .fetch_optional(&self.pool)
-        .await
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
+        Ok(result)
     }
 }

@@ -146,7 +146,16 @@ impl EntityRepository {
         content_json: Option<&serde_json::Value>,
         metadata_json: Option<&serde_json::Value>,
     ) -> Result<Option<Entity>, sqlx::Error> {
-        let current = match self.get_by_id(id).await? {
+        let mut tx = self.pool.begin().await?;
+
+        let current = sqlx::query_as::<_, Entity>(
+            "SELECT * FROM entities WHERE id = $1 FOR UPDATE",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let current = match current {
             Some(e) => e,
             None => return Ok(None),
         };
@@ -154,7 +163,7 @@ impl EntityRepository {
         let content = content_json.unwrap_or(&current.content_json);
         let metadata = metadata_json.unwrap_or(&current.metadata_json);
 
-        sqlx::query_as::<_, Entity>(
+        let result = sqlx::query_as::<_, Entity>(
             r#"UPDATE entities
                SET content_json = $2, metadata_json = $3, updated_at = now()
                WHERE id = $1
@@ -163,8 +172,11 @@ impl EntityRepository {
         .bind(id)
         .bind(content)
         .bind(metadata)
-        .fetch_optional(&self.pool)
-        .await
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
+        Ok(result)
     }
 
     pub async fn upsert_embedding(
@@ -200,5 +212,13 @@ impl EntityRepository {
         .bind(type_id)
         .fetch_all(&self.pool)
         .await
+    }
+
+    pub async fn delete(&self, id: Uuid) -> Result<bool, sqlx::Error> {
+        let result = sqlx::query("DELETE FROM entities WHERE id = $1")
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        Ok(result.rows_affected() > 0)
     }
 }

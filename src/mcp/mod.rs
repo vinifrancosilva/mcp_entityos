@@ -9,8 +9,9 @@ use rmcp::{
 use serde_json::json;
 
 use crate::models::entity::CreateEntityParams;
-use crate::models::entity_relation::CreateRelationParams;
+use crate::models::entity_relation::{CreateRelationParams, RelationType};
 use crate::models::entity_type::CreateEntityTypeParams;
+use std::str::FromStr;
 use crate::services::entity_service::EntityService;
 use crate::services::relation_service::RelationService;
 use crate::services::search_service::SearchService;
@@ -189,12 +190,15 @@ impl McpServer {
             .parse()
             .map_err(|_| internal_error("Invalid target_entity_id UUID format"))?;
 
+        let relation_type = RelationType::from_str(&params.relation_type)
+            .map_err(|e| internal_error(e.to_string()))?;
+
         let result = self
             .relation_service
             .create(CreateRelationParams {
                 source_entity_id: source_id,
                 target_entity_id: target_id,
-                relation_type: params.relation_type.clone(),
+                relation_type,
             })
             .await
             .map_err(|e| internal_error(e.to_string()))?;

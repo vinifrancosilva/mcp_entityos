@@ -1,3 +1,4 @@
+use crate::models::entity_relation::RelationType;
 use crate::services::search_service::SearchService;
 use crate::services::type_service::TypeService;
 use serde_json::json;
@@ -8,18 +9,7 @@ pub async fn ontology_resource(type_service: &TypeService) -> String {
         Err(e) => return json!({"error": e.to_string()}).to_string(),
     };
 
-    let relation_types = [
-        "belongs_to",
-        "references",
-        "depends_on",
-        "supports",
-        "uses",
-        "related_to",
-        "generated_from",
-        "derived_from",
-        "blocks",
-        "implements",
-    ];
+    let relation_types = RelationType::all_str();
 
     let knowledge_types: Vec<_> = types
         .iter()

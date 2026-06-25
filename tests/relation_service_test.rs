@@ -1,4 +1,4 @@
-use mcp_entityos::models::entity_relation::CreateRelationParams;
+use mcp_entityos::models::entity_relation::{CreateRelationParams, RelationType};
 use mcp_entityos::repositories::entity_repository::EntityRepository;
 use mcp_entityos::repositories::relation_repository::RelationRepository;
 use mcp_entityos::services::relation_service::RelationService;
@@ -36,12 +36,12 @@ async fn test_create_valid() {
         .create(CreateRelationParams {
             source_entity_id: source_id,
             target_entity_id: target_id,
-            relation_type: "belongs_to".into(),
+            relation_type: RelationType::BelongsTo,
         })
         .await
         .unwrap();
 
-    assert_eq!(relation.relation_type, "belongs_to");
+    assert_eq!(relation.relation_type, RelationType::BelongsTo);
 }
 
 #[tokio::test]
@@ -58,7 +58,7 @@ async fn test_create_self_relation() {
         .create(CreateRelationParams {
             source_entity_id: source_id,
             target_entity_id: source_id,
-            relation_type: "self".into(),
+            relation_type: RelationType::Uses,
         })
         .await;
 
@@ -79,7 +79,7 @@ async fn test_create_source_not_found() {
         .create(CreateRelationParams {
             source_entity_id: uuid::Uuid::new_v4(),
             target_entity_id: target_id,
-            relation_type: "uses".into(),
+            relation_type: RelationType::Uses,
         })
         .await;
 
@@ -100,7 +100,7 @@ async fn test_create_target_not_found() {
         .create(CreateRelationParams {
             source_entity_id: source_id,
             target_entity_id: uuid::Uuid::new_v4(),
-            relation_type: "uses".into(),
+            relation_type: RelationType::Uses,
         })
         .await;
 
@@ -122,7 +122,7 @@ async fn test_delete_relation() {
         .create(CreateRelationParams {
             source_entity_id: source_id,
             target_entity_id: target_id,
-            relation_type: "references".into(),
+            relation_type: RelationType::References,
         })
         .await
         .unwrap();

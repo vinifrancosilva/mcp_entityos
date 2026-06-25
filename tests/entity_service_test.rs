@@ -85,14 +85,14 @@ async fn test_get_by_id_with_relations() {
         .create(&mcp_entityos::models::entity_relation::CreateRelationParams {
             source_entity_id: e1.id,
             target_entity_id: e2.id,
-            relation_type: "depends_on".into(),
+            relation_type: mcp_entityos::models::entity_relation::RelationType::DependsOn,
         })
         .await
         .unwrap();
 
     let result = service.get_by_id(e1.id).await.unwrap().unwrap();
     assert_eq!(result.relations.len(), 1);
-    assert_eq!(result.relations[0].relation_type, "depends_on");
+    assert_eq!(result.relations[0].relation_type, mcp_entityos::models::entity_relation::RelationType::DependsOn);
     assert!(result.entity_type.is_some());
 }
 

@@ -1,4 +1,4 @@
-use mcp_entityos::models::entity_relation::CreateRelationParams;
+use mcp_entityos::models::entity_relation::{CreateRelationParams, RelationType};
 use mcp_entityos::repositories::entity_repository::EntityRepository;
 use mcp_entityos::repositories::relation_repository::RelationRepository;
 
@@ -32,14 +32,14 @@ async fn test_create_relation() {
         .create(&CreateRelationParams {
             source_entity_id: source_id,
             target_entity_id: target_id,
-            relation_type: "depends_on".into(),
+            relation_type: RelationType::DependsOn,
         })
         .await
         .unwrap();
 
     assert_eq!(relation.source_entity_id, source_id);
     assert_eq!(relation.target_entity_id, target_id);
-    assert_eq!(relation.relation_type, "depends_on");
+    assert_eq!(relation.relation_type, RelationType::DependsOn);
     assert!(!relation.id.is_nil());
 }
 
@@ -52,7 +52,7 @@ async fn test_create_duplicate_relation_fails() {
     let params = CreateRelationParams {
         source_entity_id: source_id,
         target_entity_id: target_id,
-        relation_type: "references".into(),
+        relation_type: RelationType::References,
     };
 
     let first = repo.create(&params).await;
@@ -72,7 +72,7 @@ async fn test_delete_relation() {
         .create(&CreateRelationParams {
             source_entity_id: source_id,
             target_entity_id: target_id,
-            relation_type: "blocks".into(),
+            relation_type: RelationType::Blocks,
         })
         .await
         .unwrap();
@@ -103,14 +103,14 @@ async fn test_get_by_id() {
         .create(&CreateRelationParams {
             source_entity_id: source_id,
             target_entity_id: target_id,
-            relation_type: "supports".into(),
+            relation_type: RelationType::Supports,
         })
         .await
         .unwrap();
 
     let found = repo.get_by_id(relation.id).await.unwrap();
     assert!(found.is_some());
-    assert_eq!(found.unwrap().relation_type, "supports");
+    assert_eq!(found.unwrap().relation_type, RelationType::Supports);
 }
 
 #[tokio::test]
@@ -122,7 +122,7 @@ async fn test_list_for_entity() {
     repo.create(&CreateRelationParams {
         source_entity_id: source_id,
         target_entity_id: target_id,
-        relation_type: "related_to".into(),
+        relation_type: RelationType::RelatedTo,
     })
     .await
     .unwrap();
@@ -130,13 +130,13 @@ async fn test_list_for_entity() {
     repo.create(&CreateRelationParams {
         source_entity_id: target_id,
         target_entity_id: source_id,
-        relation_type: "uses".into(),
+        relation_type: RelationType::Uses,
     })
     .await
     .unwrap();
 
     let relations = repo.list_for_entity(source_id).await.unwrap();
     assert_eq!(relations.len(), 2);
-    assert!(relations.iter().any(|r| r.relation_type == "related_to"));
-    assert!(relations.iter().any(|r| r.relation_type == "uses"));
+    assert!(relations.iter().any(|r| r.relation_type == RelationType::RelatedTo));
+    assert!(relations.iter().any(|r| r.relation_type == RelationType::Uses));
 }

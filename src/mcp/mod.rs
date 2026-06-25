@@ -18,7 +18,7 @@ use crate::services::type_service::TypeService;
 
 use tools::{
     CreateEntityToolParams, CreateEntityTypeToolParams, CreateRelationToolParams,
-    GetEntityParams, RemoveRelationParams, SearchEntitiesParams,
+    DeleteEntityParams, GetEntityParams, RemoveRelationParams, SearchEntitiesParams,
     UpdateEntityToolParams, UpdateEntityTypeToolParams, UpsertEntityParams, internal_error,
     json_result_safe,
 };
@@ -149,6 +149,29 @@ impl McpServer {
                 .map_err(|e| internal_error(e.to_string()))?;
 
             Ok(text_result(json_result_safe(&created)))
+        }
+    }
+
+    #[tool(description = "Delete an entity by ID")]
+    pub async fn delete_entity(
+        &self,
+        Parameters(params): Parameters<DeleteEntityParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let id: uuid::Uuid =
+            params.entity_id.parse().map_err(|_| internal_error("Invalid entity_id UUID format"))?;
+
+        let deleted = self
+            .entity_service
+            .delete(id)
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        if deleted {
+            Ok(text_result(
+                json!({"status": "deleted", "entity_id": params.entity_id}).to_string(),
+            ))
+        } else {
+            Err(internal_error("Entity not found"))
         }
     }
 

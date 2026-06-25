@@ -141,6 +141,20 @@ pub struct SelectDomainParams {
     pub domain: String,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct ListDomainsParams;
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct SwitchDomainParams {
+    #[schemars(
+        description = "Domain title to switch to, or 'graph' to return to unrestricted graph scope"
+    )]
+    pub domain: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct GetDomainContextParams;
+
 fn default_direction() -> String {
     "both".to_string()
 }

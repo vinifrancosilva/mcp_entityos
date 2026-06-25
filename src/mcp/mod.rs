@@ -20,9 +20,10 @@ use std::sync::{Arc, RwLock};
 
 use tools::{
     CreateEntityToolParams, CreateEntityTypeToolParams, CreateRelationToolParams,
-    DeleteEntityParams, GetEntityParams, GetRelatedEntitiesParams, RemoveRelationParams,
-    SearchEntitiesParams, SelectDomainParams, UpdateEntityToolParams, UpdateEntityTypeToolParams,
-    UpsertEntityParams, internal_error, json_result_safe,
+    DeleteEntityParams, GetEntityParams, GetRelatedEntitiesParams,
+    RemoveRelationParams, SearchEntitiesParams, SelectDomainParams,
+    SwitchDomainParams, UpdateEntityToolParams, UpdateEntityTypeToolParams, UpsertEntityParams,
+    internal_error, json_result_safe,
 };
 
 #[derive(Clone)]
@@ -434,6 +435,103 @@ impl McpServer {
                 "Domain '{}' not found",
                 params.domain
             ))),
+        }
+    }
+
+    #[tool(description = "List all Domain entities ordered by title")]
+    pub async fn list_domains(&self) -> Result<CallToolResult, McpError> {
+        let domains = self
+            .search_service
+            .list_by_type_name("Domain", 200)
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        let result: Vec<serde_json::Value> = domains
+            .iter()
+            .map(|e| json!({"id": e.id.to_string(), "title": e.title}))
+            .collect();
+
+        Ok(text_result(json_result_safe(&result)))
+    }
+
+    #[tool(
+        description = "Switch the current session scope to a Domain or back to the graph. Use 'graph' to return to unrestricted graph scope"
+    )]
+    pub async fn switch_domain(
+        &self,
+        Parameters(params): Parameters<SwitchDomainParams>,
+    ) -> Result<CallToolResult, McpError> {
+        if params.domain == "graph" {
+            *self
+                .current_domain
+                .write()
+                .map_err(|e| internal_error(e.to_string()))? = None;
+            return Ok(text_result(
+                json!({"scope": "graph"}).to_string(),
+            ));
+        }
+
+        let results = self
+            .search_service
+            .search(&params.domain, Some("Domain"), None, 1)
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        match results.into_iter().next() {
+            Some(domain_entity) => {
+                let title = domain_entity.title.clone();
+                *self
+                    .current_domain
+                    .write()
+                    .map_err(|e| internal_error(e.to_string()))? = Some(domain_entity);
+                Ok(text_result(
+                    json!({"scope": "domain", "current_domain": title}).to_string(),
+                ))
+            }
+            None => Err(internal_error(format!(
+                "Domain '{}' not found",
+                params.domain
+            ))),
+        }
+    }
+
+    #[tool(
+        description = "Get the current session context including scope, active domain, and available domains"
+    )]
+    pub async fn get_domain_context(&self) -> Result<CallToolResult, McpError> {
+        let available_domains = self
+            .search_service
+            .list_by_type_name("Domain", 100)
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        let available: Vec<serde_json::Value> = available_domains
+            .iter()
+            .map(|e| json!({"id": e.id.to_string(), "title": e.title}))
+            .collect();
+
+        let guard = self
+            .current_domain
+            .read()
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        match &*guard {
+            Some(entity) => Ok(text_result(
+                json!({
+                    "scope": "domain",
+                    "current_domain": entity.title,
+                    "available_domains": available,
+                })
+                .to_string(),
+            )),
+            None => Ok(text_result(
+                json!({
+                    "scope": "graph",
+                    "current_domain": null,
+                    "available_domains": available,
+                })
+                .to_string(),
+            )),
         }
     }
 }

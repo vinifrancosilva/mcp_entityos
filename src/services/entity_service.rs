@@ -1,8 +1,10 @@
 use crate::models::entity::{CreateEntityParams, Entity, EntityWithRelations};
+use crate::models::entity_type::EntityType;
 use crate::repositories::entity_repository::EntityRepository;
 use crate::repositories::relation_repository::RelationRepository;
 use crate::repositories::type_repository::TypeRepository;
 use crate::services::embedding_service::EmbeddingService;
+use jsonschema::validator_for;
 
 #[derive(Clone)]
 pub struct EntityService {
@@ -53,6 +55,8 @@ impl EntityService {
         let content = params.content_json.unwrap_or(serde_json::Value::Object(Default::default()));
         let metadata = params.metadata_json.unwrap_or(serde_json::Value::Object(Default::default()));
 
+        self.validate_content(&entity_type, &content)?;
+
         let entity = self
             .repo
             .create(entity_type.id, &params.title, &content, &metadata)
@@ -69,6 +73,18 @@ impl EntityService {
         content_json: Option<serde_json::Value>,
         metadata_json: Option<serde_json::Value>,
     ) -> Result<Option<Entity>, anyhow::Error> {
+        if let Some(ref content) = content_json {
+            let entity = self.repo.get_by_id(id).await?;
+            if let Some(e) = entity {
+                let entity_type = self
+                    .type_repo
+                    .get_by_id(e.type_id)
+                    .await?
+                    .ok_or_else(|| anyhow::anyhow!("Entity type not found for id {}", e.type_id))?;
+                self.validate_content(&entity_type, content)?;
+            }
+        }
+
         let entity = self
             .repo
             .update(id, content_json.as_ref(), metadata_json.as_ref())
@@ -79,6 +95,10 @@ impl EntityService {
         }
 
         Ok(entity)
+    }
+
+    pub async fn delete(&self, id: uuid::Uuid) -> Result<bool, anyhow::Error> {
+        self.repo.delete(id).await.map_err(|e| e.into())
     }
 
     pub async fn list_recent(&self, limit: usize) -> Result<Vec<Entity>, sqlx::Error> {
@@ -117,5 +137,22 @@ impl EntityService {
                 }
             }
         });
+    }
+
+    fn validate_content(
+        &self,
+        entity_type: &EntityType,
+        content: &serde_json::Value,
+    ) -> Result<(), anyhow::Error> {
+        if let Some(obj) = entity_type.schema_json.as_object() {
+            if !obj.is_empty() {
+                let schema = entity_type.schema_json.clone();
+                let validator = validator_for(&schema)?;
+                validator.validate(content).map_err(|e| {
+                    anyhow::anyhow!("Content validation failed: {}", e)
+                })?;
+            }
+        }
+        Ok(())
     }
 }

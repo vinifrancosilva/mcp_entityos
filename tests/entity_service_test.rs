@@ -128,6 +128,72 @@ async fn test_update_entity() {
 }
 
 #[tokio::test]
+async fn test_update_nonexistent_entity_returns_none() {
+    let pool = common::test_pool().await;
+    let service = EntityService::new(
+        EntityRepository::new(pool.clone()),
+        TypeRepository::new(pool.clone()),
+        RelationRepository::new(pool.clone()),
+        empty_embedding_service(),
+    );
+
+    let invalid_id = uuid::Uuid::new_v4();
+    let result = service
+        .update(invalid_id, Some(serde_json::json!({"status": "completed"})), None)
+        .await;
+
+    assert!(result.is_ok(), "Updating nonexistent entity should not error");
+    assert!(
+        result.unwrap().is_none(),
+        "Update of nonexistent entity should return None"
+    );
+}
+
+#[tokio::test]
+async fn test_update_preserves_unchanged_fields() {
+    let pool = common::test_pool().await;
+    common::serial_clean_db(&pool).await;
+    let service = EntityService::new(
+        EntityRepository::new(pool.clone()),
+        TypeRepository::new(pool.clone()),
+        RelationRepository::new(pool.clone()),
+        empty_embedding_service(),
+    );
+
+    let original_metadata = serde_json::json!({"source": "integration-test", "priority": 5});
+    let entity = service
+        .create(CreateEntityParams {
+            type_name: "note".into(),
+            title: "Fields Test".into(),
+            content_json: Some(serde_json::json!({"body": "original content"})),
+            metadata_json: Some(original_metadata.clone()),
+        })
+        .await
+        .unwrap();
+
+    let updated = service
+        .update(
+            entity.id,
+            Some(serde_json::json!({"body": "updated content"})),
+            None,
+        )
+        .await
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(
+        updated.content_json,
+        serde_json::json!({"body": "updated content"}),
+        "Content should reflect the update"
+    );
+    assert_eq!(
+        updated.metadata_json, original_metadata,
+        "Metadata should remain unchanged when only content is updated"
+    );
+    assert_eq!(updated.title, "Fields Test", "Title should be preserved");
+}
+
+#[tokio::test]
 async fn test_update_entity_not_found() {
     let pool = common::test_pool().await;
     let service = EntityService::new(

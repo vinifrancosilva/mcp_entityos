@@ -19,9 +19,9 @@ use crate::services::type_service::TypeService;
 
 use tools::{
     CreateEntityToolParams, CreateEntityTypeToolParams, CreateRelationToolParams,
-    DeleteEntityParams, GetEntityParams, RemoveRelationParams, SearchEntitiesParams,
-    UpdateEntityToolParams, UpdateEntityTypeToolParams, UpsertEntityParams, internal_error,
-    json_result_safe,
+    DeleteEntityParams, GetEntityParams, GetRelatedEntitiesParams, RemoveRelationParams,
+    SearchEntitiesParams, UpdateEntityToolParams, UpdateEntityTypeToolParams,
+    UpsertEntityParams, internal_error, json_result_safe,
 };
 
 #[derive(Clone)]
@@ -227,6 +227,31 @@ impl McpServer {
         } else {
             Err(internal_error("Relation not found"))
         }
+    }
+
+    #[tool(description = "Get entities related to a given entity through the relationship graph. Supports direction filtering, depth-limited recursive traversal, and relation type filtering")]
+    pub async fn get_related_entities(
+        &self,
+        Parameters(params): Parameters<GetRelatedEntitiesParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let id: uuid::Uuid = params
+            .entity_id
+            .parse()
+            .map_err(|_| internal_error("Invalid entity_id UUID format"))?;
+
+        let relation_type = params
+            .relation_type
+            .map(|s| RelationType::from_str(&s))
+            .transpose()
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        let results = self
+            .relation_service
+            .get_related_entities(id, relation_type, &params.direction, params.depth, params.limit)
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        Ok(text_result(json_result_safe(&results)))
     }
 
     #[tool(description = "List all available entity types with their categories and schemas")]

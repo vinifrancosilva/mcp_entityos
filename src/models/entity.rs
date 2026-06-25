@@ -36,3 +36,17 @@ pub struct EntityWithRelations {
     pub relations: Vec<super::entity_relation::EntityRelation>,
     pub entity_type: Option<super::entity_type::EntityType>,
 }
+
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct RelatedEntity {
+    pub id: Uuid,
+    pub type_id: Uuid,
+    pub title: String,
+    pub content_json: serde_json::Value,
+    pub metadata_json: serde_json::Value,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub relation_type: super::entity_relation::RelationType,
+    pub depth: i32,
+    pub direction: String,
+}

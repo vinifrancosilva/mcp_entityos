@@ -116,3 +116,32 @@ pub struct DeleteEntityParams {
     #[schemars(description = "UUID of the entity to delete")]
     pub entity_id: String,
 }
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct GetRelatedEntitiesParams {
+    #[schemars(description = "UUID of the entity to find relations for")]
+    pub entity_id: String,
+    #[schemars(description = "Filter by relation type (belongs_to, references, depends_on, etc.)")]
+    pub relation_type: Option<String>,
+    #[schemars(description = "Traversal direction: 'outgoing', 'incoming', or 'both'")]
+    #[serde(default = "default_direction")]
+    pub direction: String,
+    #[schemars(description = "Maximum traversal depth (1 = direct neighbors only)")]
+    #[serde(default = "default_depth")]
+    pub depth: u32,
+    #[schemars(description = "Maximum number of results")]
+    #[serde(default = "default_limit")]
+    pub limit: usize,
+}
+
+fn default_direction() -> String {
+    "both".to_string()
+}
+
+fn default_depth() -> u32 {
+    1
+}
+
+fn default_limit() -> usize {
+    100
+}

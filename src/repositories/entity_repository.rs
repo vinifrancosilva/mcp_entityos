@@ -40,19 +40,17 @@ impl EntityRepository {
         category: Option<&str>,
         limit: usize,
     ) -> Result<Vec<Entity>, sqlx::Error> {
-        let pattern = format!("%{}%", query);
-
         if let Some(type_name) = type_name {
             sqlx::query_as::<_, Entity>(
                 r#"SELECT e.* FROM entities e
                    JOIN entity_types t ON e.type_id = t.id
                    WHERE t.name = $1
-                     AND (e.title ILIKE $2 OR e.content_json::text ILIKE $2)
-                   ORDER BY e.updated_at DESC
+                     AND e.search_vec @@ plainto_tsquery('portuguese', $2)
+                   ORDER BY ts_rank(e.search_vec, plainto_tsquery('portuguese', $2)) DESC
                    LIMIT $3"#,
             )
             .bind(type_name)
-            .bind(&pattern)
+            .bind(query)
             .bind(limit as i64)
             .fetch_all(&self.pool)
             .await
@@ -61,23 +59,23 @@ impl EntityRepository {
                 r#"SELECT e.* FROM entities e
                    JOIN entity_types t ON e.type_id = t.id
                    WHERE t.category = $1
-                     AND (e.title ILIKE $2 OR e.content_json::text ILIKE $2)
-                   ORDER BY e.updated_at DESC
+                     AND e.search_vec @@ plainto_tsquery('portuguese', $2)
+                   ORDER BY ts_rank(e.search_vec, plainto_tsquery('portuguese', $2)) DESC
                    LIMIT $3"#,
             )
             .bind(category)
-            .bind(&pattern)
+            .bind(query)
             .bind(limit as i64)
             .fetch_all(&self.pool)
             .await
         } else {
             sqlx::query_as::<_, Entity>(
                 r#"SELECT * FROM entities
-                   WHERE title ILIKE $1 OR content_json::text ILIKE $1
-                   ORDER BY updated_at DESC
+                   WHERE search_vec @@ plainto_tsquery('portuguese', $1)
+                   ORDER BY ts_rank(search_vec, plainto_tsquery('portuguese', $1)) DESC
                    LIMIT $2"#,
             )
-            .bind(&pattern)
+            .bind(query)
             .bind(limit as i64)
             .fetch_all(&self.pool)
             .await
@@ -201,15 +199,6 @@ impl EntityRepository {
             "SELECT * FROM entities ORDER BY updated_at DESC LIMIT $1",
         )
         .bind(limit as i64)
-        .fetch_all(&self.pool)
-        .await
-    }
-
-    pub async fn list_by_type(&self, type_id: Uuid) -> Result<Vec<Entity>, sqlx::Error> {
-        sqlx::query_as::<_, Entity>(
-            "SELECT * FROM entities WHERE type_id = $1 ORDER BY updated_at DESC",
-        )
-        .bind(type_id)
         .fetch_all(&self.pool)
         .await
     }

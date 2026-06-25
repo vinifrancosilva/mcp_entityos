@@ -1,4 +1,5 @@
-use crate::models::entity_relation::{CreateRelationParams, EntityRelation};
+use crate::models::entity::RelatedEntity;
+use crate::models::entity_relation::{CreateRelationParams, EntityRelation, RelationType};
 use crate::repositories::entity_repository::EntityRepository;
 use crate::repositories::relation_repository::RelationRepository;
 
@@ -44,5 +45,39 @@ impl RelationService {
         entity_id: uuid::Uuid,
     ) -> Result<Vec<EntityRelation>, sqlx::Error> {
         self.repo.list_for_entity(entity_id).await
+    }
+
+    pub async fn get_related_entities(
+        &self,
+        entity_id: uuid::Uuid,
+        relation_type: Option<RelationType>,
+        direction: &str,
+        depth: u32,
+        limit: usize,
+    ) -> Result<Vec<RelatedEntity>, anyhow::Error> {
+        match direction {
+            "outgoing" | "incoming" | "both" => {}
+            _ => anyhow::bail!(
+                "Invalid direction '{}'. Must be 'outgoing', 'incoming', or 'both'",
+                direction
+            ),
+        }
+
+        if depth == 0 {
+            anyhow::bail!("Depth must be at least 1");
+        }
+        if limit == 0 {
+            anyhow::bail!("Limit must be at least 1");
+        }
+
+        let entity = self.entity_repo.get_by_id(entity_id).await?;
+        if entity.is_none() {
+            anyhow::bail!("Entity not found: {}", entity_id);
+        }
+
+        Ok(self
+            .repo
+            .find_related_entities(entity_id, relation_type, direction, depth, limit)
+            .await?)
     }
 }

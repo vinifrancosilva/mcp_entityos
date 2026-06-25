@@ -158,8 +158,9 @@ mcp_entityos/
 ### 3. Deleção de Entidades
 - Não há tool para deletar entidades. Seria útil para remoção de informações obsoletas ou incorretas.
 
-### 4. Busca por Relacionamentos (Graph Traversal)
-- O `search_service` só busca por texto + semântica. Não há suporte a *graph traversal* (ex.: "encontre entidades relacionadas a X via relação Y"). Uma tool `get_related_entities` ou `traverse_graph` seria valiosa.
+### 4. Busca por Relacionamentos (Graph Traversal) ✅ IMPLEMENTADO
+- O `search_service` só busca por texto + semântica. Não há suporte a *graph traversal* (ex.: "encontre entidades relacionadas a X via relação Y"). ~~Uma tool `get_related_entities` ou `traverse_graph` seria valiosa.~~
+- **Implementado:** Nova tool MCP `get_related_entities` com query recursiva CTE (`WITH RECURSIVE`), suporte a filtro por `direction` (outgoing/incoming/both), `relation_type`, profundidade configurável (`depth`) e `limit`. Inclui método no `RelationRepository` (`find_related_entities`), `RelationService` (`get_related_entities`), e modelo `RelatedEntity`.
 
 ### 5. Suporte a Múltiplos Provedores de Embedding
 - Atualmente só OpenAI. Poderia suportar modelos locais (ex.: via Ollama, sentence-transformers) para permitir uso offline ou em ambientes restritos.

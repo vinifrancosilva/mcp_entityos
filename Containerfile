@@ -11,6 +11,7 @@ RUN cargo build --release
 FROM docker.io/library/debian:bookworm-slim
 RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /app/target/release/mcp_entityos /usr/local/bin/entityos
+COPY --from=builder /app/migrations/ /app/migrations/
 WORKDIR /app
 EXPOSE 3000
 CMD ["/usr/local/bin/entityos"]

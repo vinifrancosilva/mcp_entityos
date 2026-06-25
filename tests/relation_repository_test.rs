@@ -10,12 +10,22 @@ async fn setup(pool: &sqlx::PgPool) -> (uuid::Uuid, uuid::Uuid) {
     let entity_repo = EntityRepository::new(pool.clone());
 
     let e1 = entity_repo
-        .create(type_id, "Source Entity", &serde_json::json!({}), &serde_json::json!({}))
+        .create(
+            type_id,
+            "Source Entity",
+            &serde_json::json!({}),
+            &serde_json::json!({}),
+        )
         .await
         .unwrap();
 
     let e2 = entity_repo
-        .create(type_id, "Target Entity", &serde_json::json!({}), &serde_json::json!({}))
+        .create(
+            type_id,
+            "Target Entity",
+            &serde_json::json!({}),
+            &serde_json::json!({}),
+        )
         .await
         .unwrap();
 
@@ -137,6 +147,14 @@ async fn test_list_for_entity() {
 
     let relations = repo.list_for_entity(source_id).await.unwrap();
     assert_eq!(relations.len(), 2);
-    assert!(relations.iter().any(|r| r.relation_type == RelationType::RelatedTo));
-    assert!(relations.iter().any(|r| r.relation_type == RelationType::Uses));
+    assert!(
+        relations
+            .iter()
+            .any(|r| r.relation_type == RelationType::RelatedTo)
+    );
+    assert!(
+        relations
+            .iter()
+            .any(|r| r.relation_type == RelationType::Uses)
+    );
 }

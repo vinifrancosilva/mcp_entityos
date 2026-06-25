@@ -1,7 +1,9 @@
+use crate::models::entity::Entity;
 use crate::models::entity_relation::RelationType;
 use crate::services::search_service::SearchService;
 use crate::services::type_service::TypeService;
 use serde_json::json;
+use std::sync::{Arc, RwLock};
 
 pub async fn ontology_resource(type_service: &TypeService) -> String {
     let types = match type_service.list_all().await {
@@ -62,11 +64,13 @@ pub async fn schema_resource(type_service: &TypeService) -> String {
 
     let schemas: Vec<_> = types
         .iter()
-        .map(|t| json!({
-            "name": t.name,
-            "category": t.category,
-            "schema": t.schema_json
-        }))
+        .map(|t| {
+            json!({
+                "name": t.name,
+                "category": t.category,
+                "schema": t.schema_json
+            })
+        })
         .collect();
 
     serde_json::to_string_pretty(&schemas).unwrap_or_default()
@@ -74,17 +78,12 @@ pub async fn schema_resource(type_service: &TypeService) -> String {
 
 pub async fn recent_resource(search_service: &SearchService) -> String {
     match search_service.list_recent(20).await {
-        Ok(entities) => {
-            serde_json::to_string_pretty(&entities).unwrap_or_default()
-        }
+        Ok(entities) => serde_json::to_string_pretty(&entities).unwrap_or_default(),
         Err(e) => json!({"error": e.to_string()}).to_string(),
     }
 }
 
-pub async fn graph_resource(
-    type_service: &TypeService,
-    search_service: &SearchService,
-) -> String {
+pub async fn graph_resource(type_service: &TypeService, search_service: &SearchService) -> String {
     let types = type_service.list_all().await.ok();
     let recent = search_service.list_recent(100).await.ok();
 
@@ -99,6 +98,38 @@ pub async fn graph_resource(
             "category": tt.category
         })).collect::<Vec<_>>()),
         "tip": "Run search_entities with broader queries to discover more entities and relations"
+    }))
+    .unwrap_or_default()
+}
+
+pub async fn context_resource(
+    search_service: &SearchService,
+    current_domain: &Arc<RwLock<Option<Entity>>>,
+) -> String {
+    let available_domains = search_service
+        .list_by_type_name("Domain", 100)
+        .await
+        .map(|entities| {
+            entities
+                .iter()
+                .map(|e| json!({"title": e.title}))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+
+    let domain = current_domain.read();
+    let (scope, current) = match domain {
+        Ok(guard) => match &*guard {
+            Some(entity) => ("domain", Some(entity.title.clone())),
+            None => ("graph", None),
+        },
+        Err(_) => ("graph", None),
+    };
+
+    serde_json::to_string_pretty(&json!({
+        "scope": scope,
+        "current_domain": current,
+        "available_domains": available_domains,
     }))
     .unwrap_or_default()
 }

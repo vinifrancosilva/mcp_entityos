@@ -45,24 +45,18 @@ impl SearchService {
                 .generate_embedding(query, &serde_json::Value::String(query.to_string()))
                 .await
             {
-                Ok(embedding) => {
-                    match self
-                        .entity_repo
-                        .search_semantic(&embedding, limit)
-                        .await
-                    {
-                        Ok(semantic_results) => {
-                            for (entity, _distance) in semantic_results {
-                                if seen.insert(entity.id) && results.len() < limit {
-                                    results.push(entity);
-                                }
+                Ok(embedding) => match self.entity_repo.search_semantic(&embedding, limit).await {
+                    Ok(semantic_results) => {
+                        for (entity, _distance) in semantic_results {
+                            if seen.insert(entity.id) && results.len() < limit {
+                                results.push(entity);
                             }
                         }
-                        Err(e) => {
-                            tracing::warn!("Semantic search failed: {e}");
-                        }
                     }
-                }
+                    Err(e) => {
+                        tracing::warn!("Semantic search failed: {e}");
+                    }
+                },
                 Err(e) => {
                     tracing::warn!("Failed to generate query embedding: {e}");
                 }
@@ -74,5 +68,15 @@ impl SearchService {
 
     pub async fn list_recent(&self, limit: usize) -> Result<Vec<Entity>, sqlx::Error> {
         self.entity_repo.list_recent(limit).await
+    }
+
+    pub async fn list_by_type_name(
+        &self,
+        type_name: &str,
+        limit: usize,
+    ) -> Result<Vec<Entity>, sqlx::Error> {
+        self.entity_repo
+            .list_by_type_name(type_name, limit as i64)
+            .await
     }
 }

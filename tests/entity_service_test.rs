@@ -33,7 +33,10 @@ async fn test_create_entity() {
         .unwrap();
 
     assert_eq!(entity.title, "My Task");
-    assert_eq!(entity.content_json, serde_json::json!({"status": "pending"}));
+    assert_eq!(
+        entity.content_json,
+        serde_json::json!({"status": "pending"})
+    );
 }
 
 #[tokio::test]
@@ -74,25 +77,40 @@ async fn test_get_by_id_with_relations() {
 
     let task_type = common::get_seeded_type_id(&pool, "task").await;
     let e1 = entity_repo
-        .create(task_type, "Entity 1", &serde_json::json!({}), &serde_json::json!({}))
+        .create(
+            task_type,
+            "Entity 1",
+            &serde_json::json!({}),
+            &serde_json::json!({}),
+        )
         .await
         .unwrap();
     let e2 = entity_repo
-        .create(task_type, "Entity 2", &serde_json::json!({}), &serde_json::json!({}))
+        .create(
+            task_type,
+            "Entity 2",
+            &serde_json::json!({}),
+            &serde_json::json!({}),
+        )
         .await
         .unwrap();
     relation_repo
-        .create(&mcp_entityos::models::entity_relation::CreateRelationParams {
-            source_entity_id: e1.id,
-            target_entity_id: e2.id,
-            relation_type: mcp_entityos::models::entity_relation::RelationType::DependsOn,
-        })
+        .create(
+            &mcp_entityos::models::entity_relation::CreateRelationParams {
+                source_entity_id: e1.id,
+                target_entity_id: e2.id,
+                relation_type: mcp_entityos::models::entity_relation::RelationType::DependsOn,
+            },
+        )
         .await
         .unwrap();
 
     let result = service.get_by_id(e1.id).await.unwrap().unwrap();
     assert_eq!(result.relations.len(), 1);
-    assert_eq!(result.relations[0].relation_type, mcp_entityos::models::entity_relation::RelationType::DependsOn);
+    assert_eq!(
+        result.relations[0].relation_type,
+        mcp_entityos::models::entity_relation::RelationType::DependsOn
+    );
     assert!(result.entity_type.is_some());
 }
 
@@ -139,10 +157,17 @@ async fn test_update_nonexistent_entity_returns_none() {
 
     let invalid_id = uuid::Uuid::new_v4();
     let result = service
-        .update(invalid_id, Some(serde_json::json!({"status": "completed"})), None)
+        .update(
+            invalid_id,
+            Some(serde_json::json!({"status": "completed"})),
+            None,
+        )
         .await;
 
-    assert!(result.is_ok(), "Updating nonexistent entity should not error");
+    assert!(
+        result.is_ok(),
+        "Updating nonexistent entity should not error"
+    );
     assert!(
         result.unwrap().is_none(),
         "Update of nonexistent entity should return None"

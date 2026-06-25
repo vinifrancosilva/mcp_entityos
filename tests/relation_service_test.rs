@@ -10,12 +10,22 @@ async fn setup_entities(pool: &sqlx::PgPool) -> (uuid::Uuid, uuid::Uuid) {
     let repo = EntityRepository::new(pool.clone());
 
     let e1 = repo
-        .create(type_id, "Source", &serde_json::json!({}), &serde_json::json!({}))
+        .create(
+            type_id,
+            "Source",
+            &serde_json::json!({}),
+            &serde_json::json!({}),
+        )
         .await
         .unwrap();
 
     let e2 = repo
-        .create(type_id, "Target", &serde_json::json!({}), &serde_json::json!({}))
+        .create(
+            type_id,
+            "Target",
+            &serde_json::json!({}),
+            &serde_json::json!({}),
+        )
         .await
         .unwrap();
 
@@ -84,7 +94,12 @@ async fn test_create_source_not_found() {
         .await;
 
     assert!(result.is_err());
-    assert!(result.unwrap_err().to_string().contains("Source entity not found"));
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("Source entity not found")
+    );
 }
 
 #[tokio::test]
@@ -105,7 +120,12 @@ async fn test_create_target_not_found() {
         .await;
 
     assert!(result.is_err());
-    assert!(result.unwrap_err().to_string().contains("Target entity not found"));
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("Target entity not found")
+    );
 }
 
 #[tokio::test]

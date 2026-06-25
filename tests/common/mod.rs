@@ -36,6 +36,7 @@ pub async fn serial_clean_db(pool: &PgPool) {
         ('reminder', 'operational', 'A time-based notification for an event or task.', '{"properties":{"remind_at":{"type":"string","format":"date-time"},"recurrence":{"type":"string"},"description":{"type":"string"}}}'),
         ('workflow', 'operational', 'A sequence of steps or stages for a process.', '{"properties":{"stages":{"type":"array","items":{"type":"string"}},"current_stage":{"type":"integer"},"description":{"type":"string"}}}'),
         ('milestone', 'operational', 'A significant checkpoint within a project.', '{"properties":{"date":{"type":"string","format":"date"},"status":{"type":"string","enum":["pending","reached"]},"description":{"type":"string"}}}'),
+        ('Domain', 'operational', 'A Domain represents a logical entry point into the knowledge graph. It is a regular entity that the MCP protocol interprets as a graph navigation starting point.', '{"type": "object", "properties": {}}'),
         ('note', 'knowledge', 'A general informational note.', '{"properties":{"body":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}}}}'),
         ('recipe', 'knowledge', 'A structured cooking recipe.', '{"properties":{"ingredients":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"quantity":{"type":"string"}}}},"steps":{"type":"array","items":{"type":"string"}},"prep_time":{"type":"string"},"cook_time":{"type":"string"},"servings":{"type":"integer"}}}'),
         ('book', 'knowledge', 'Information about a book.', '{"properties":{"author":{"type":"string"},"isbn":{"type":"string"},"status":{"type":"string","enum":["want_to_read","reading","finished"]},"rating":{"type":"integer","minimum":1,"maximum":5},"summary":{"type":"string"}}}'),
@@ -55,12 +56,11 @@ pub async fn serial_clean_db(pool: &PgPool) {
 }
 
 pub async fn get_seeded_type_id(pool: &PgPool, name: &str) -> uuid::Uuid {
-    let row: (uuid::Uuid,) =
-        sqlx::query_as("SELECT id FROM entity_types WHERE name = $1")
-            .bind(name)
-            .fetch_one(pool)
-            .await
-            .expect(&format!("Seeded type '{}' not found", name));
+    let row: (uuid::Uuid,) = sqlx::query_as("SELECT id FROM entity_types WHERE name = $1")
+        .bind(name)
+        .fetch_one(pool)
+        .await
+        .expect(&format!("Seeded type '{}' not found", name));
 
     row.0
 }

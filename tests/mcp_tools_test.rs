@@ -9,6 +9,7 @@ use mcp_entityos::services::search_service::SearchService;
 use mcp_entityos::services::type_service::TypeService;
 
 use rmcp::handler::server::wrapper::Parameters;
+use std::sync::{Arc, RwLock};
 
 mod common;
 
@@ -32,6 +33,7 @@ fn build_server(pool: &sqlx::PgPool) -> mcp::McpServer {
         relation_service: RelationService::new(relation_repo.clone(), entity_repo.clone()),
         search_service: SearchService::new(entity_repo.clone(), embedding_service.clone()),
         type_service: TypeService::new(type_repo.clone()),
+        current_domain: Arc::new(RwLock::new(None)),
     }
 }
 
@@ -95,9 +97,7 @@ async fn test_create_and_get_entity() {
     let entity_id = parsed["id"].as_str().unwrap().to_string();
 
     let get_result = server
-        .get_entity(Parameters(tools::GetEntityParams {
-            entity_id,
-        }))
+        .get_entity(Parameters(tools::GetEntityParams { entity_id }))
         .await
         .unwrap();
 

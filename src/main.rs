@@ -7,16 +7,19 @@ use mcp_entityos::services;
 use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
 };
+use std::sync::{Arc, RwLock};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .init();
 
-    let config = config::Config::from_env_or_file("config.toml")
-        .context("Failed to load config")?;
+    let config =
+        config::Config::from_env_or_file("config.toml").context("Failed to load config")?;
 
     let pool = db::connect(&config.database.url)
         .await
@@ -31,10 +34,8 @@ async fn main() -> anyhow::Result<()> {
         tracing::warn!("No OpenAI API key configured — semantic search will not work");
     }
 
-    let embedding_service = services::embedding_service::EmbeddingService::new(
-        &api_key,
-        &config.openai.model,
-    );
+    let embedding_service =
+        services::embedding_service::EmbeddingService::new(&api_key, &config.openai.model);
 
     let type_repo = repositories::type_repository::TypeRepository::new(pool.clone());
     let entity_repo = repositories::entity_repository::EntityRepository::new(pool.clone());
@@ -61,6 +62,7 @@ async fn main() -> anyhow::Result<()> {
         relation_service,
         search_service,
         type_service,
+        current_domain: Arc::new(RwLock::new(None)),
     };
 
     let ct = tokio_util::sync::CancellationToken::new();

@@ -59,12 +59,15 @@ async fn test_create_duplicate_name() {
         schema_json: None,
     };
 
-    service.create(CreateEntityTypeParams {
-        name: "dup_name".into(),
-        category: "operational".into(),
-        description: None,
-        schema_json: None,
-    }).await.unwrap();
+    service
+        .create(CreateEntityTypeParams {
+            name: "dup_name".into(),
+            category: "operational".into(),
+            description: None,
+            schema_json: None,
+        })
+        .await
+        .unwrap();
 
     let result = service.create(params).await;
     assert!(result.is_err());

@@ -14,7 +14,10 @@ impl RelationService {
         Self { repo, entity_repo }
     }
 
-    pub async fn create(&self, params: CreateRelationParams) -> Result<EntityRelation, anyhow::Error> {
+    pub async fn create(
+        &self,
+        params: CreateRelationParams,
+    ) -> Result<EntityRelation, anyhow::Error> {
         if params.source_entity_id == params.target_entity_id {
             anyhow::bail!("Cannot create a relation from an entity to itself");
         }

@@ -3,10 +3,17 @@ use pgvector::Vector;
 
 mod common;
 
-async fn create_test_entity(pool: &sqlx::PgPool, title: &str, content: &serde_json::Value) -> uuid::Uuid {
+async fn create_test_entity(
+    pool: &sqlx::PgPool,
+    title: &str,
+    content: &serde_json::Value,
+) -> uuid::Uuid {
     let type_id = common::get_seeded_type_id(pool, "note").await;
     let repo = EntityRepository::new(pool.clone());
-    let entity = repo.create(type_id, title, content, &serde_json::json!({})).await.unwrap();
+    let entity = repo
+        .create(type_id, title, content, &serde_json::json!({}))
+        .await
+        .unwrap();
     entity.id
 }
 
@@ -20,7 +27,12 @@ async fn test_create_and_get_entity() {
     let content = serde_json::json!({"status": "pending", "priority": "high"});
 
     let entity = repo
-        .create(type_id, "Test Task", &content, &serde_json::json!({"tags": ["test"]}))
+        .create(
+            type_id,
+            "Test Task",
+            &content,
+            &serde_json::json!({"tags": ["test"]}),
+        )
         .await
         .unwrap();
 
@@ -53,7 +65,11 @@ async fn test_search_text_by_title() {
 
     let results = repo.search_text("rust", None, None, 10).await.unwrap();
     assert_eq!(results.len(), 2);
-    assert!(results.iter().all(|e| e.title.to_lowercase().contains("rust")));
+    assert!(
+        results
+            .iter()
+            .all(|e| e.title.to_lowercase().contains("rust"))
+    );
 }
 
 #[tokio::test]
@@ -62,10 +78,18 @@ async fn test_search_text_by_content() {
     common::serial_clean_db(&pool).await;
     let repo = EntityRepository::new(pool.clone());
 
-    create_test_entity(&pool, "Note A", &serde_json::json!({"body": "PostgreSQL tips"})).await;
+    create_test_entity(
+        &pool,
+        "Note A",
+        &serde_json::json!({"body": "PostgreSQL tips"}),
+    )
+    .await;
     create_test_entity(&pool, "Note B", &serde_json::json!({"body": "Rust lang"})).await;
 
-    let results = repo.search_text("postgresql", None, None, 10).await.unwrap();
+    let results = repo
+        .search_text("postgresql", None, None, 10)
+        .await
+        .unwrap();
     assert_eq!(results.len(), 1);
 }
 
@@ -78,10 +102,27 @@ async fn test_search_text_by_type() {
     let task_id = common::get_seeded_type_id(&pool, "task").await;
     let note_id = common::get_seeded_type_id(&pool, "note").await;
 
-    repo.create(task_id, "Task Alpha", &serde_json::json!({}), &serde_json::json!({})).await.unwrap();
-    repo.create(note_id, "Note Alpha", &serde_json::json!({}), &serde_json::json!({})).await.unwrap();
+    repo.create(
+        task_id,
+        "Task Alpha",
+        &serde_json::json!({}),
+        &serde_json::json!({}),
+    )
+    .await
+    .unwrap();
+    repo.create(
+        note_id,
+        "Note Alpha",
+        &serde_json::json!({}),
+        &serde_json::json!({}),
+    )
+    .await
+    .unwrap();
 
-    let results = repo.search_text("alpha", Some("task"), None, 10).await.unwrap();
+    let results = repo
+        .search_text("alpha", Some("task"), None, 10)
+        .await
+        .unwrap();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].title, "Task Alpha");
 }
@@ -95,10 +136,27 @@ async fn test_search_text_by_category() {
     let task_id = common::get_seeded_type_id(&pool, "task").await;
     let note_id = common::get_seeded_type_id(&pool, "note").await;
 
-    repo.create(task_id, "Operational Item", &serde_json::json!({}), &serde_json::json!({})).await.unwrap();
-    repo.create(note_id, "Knowledge Item", &serde_json::json!({}), &serde_json::json!({})).await.unwrap();
+    repo.create(
+        task_id,
+        "Operational Item",
+        &serde_json::json!({}),
+        &serde_json::json!({}),
+    )
+    .await
+    .unwrap();
+    repo.create(
+        note_id,
+        "Knowledge Item",
+        &serde_json::json!({}),
+        &serde_json::json!({}),
+    )
+    .await
+    .unwrap();
 
-    let results = repo.search_text("item", None, Some("operational"), 10).await.unwrap();
+    let results = repo
+        .search_text("item", None, Some("operational"), 10)
+        .await
+        .unwrap();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].title, "Operational Item");
 }
@@ -111,12 +169,21 @@ async fn test_update_entity() {
 
     let type_id = common::get_seeded_type_id(&pool, "note").await;
     let entity = repo
-        .create(type_id, "Original", &serde_json::json!({"v": 1}), &serde_json::json!({"tag": "old"}))
+        .create(
+            type_id,
+            "Original",
+            &serde_json::json!({"v": 1}),
+            &serde_json::json!({"tag": "old"}),
+        )
         .await
         .unwrap();
 
     let new_content = serde_json::json!({"v": 2});
-    let updated = repo.update(entity.id, Some(&new_content), None).await.unwrap().unwrap();
+    let updated = repo
+        .update(entity.id, Some(&new_content), None)
+        .await
+        .unwrap()
+        .unwrap();
 
     assert_eq!(updated.content_json, new_content);
     assert_eq!(updated.metadata_json, entity.metadata_json);
@@ -131,9 +198,14 @@ async fn test_list_recent() {
 
     let type_id = common::get_seeded_type_id(&pool, "note").await;
     for i in 1..=5 {
-        repo.create(type_id, &format!("Entity {}", i), &serde_json::json!({}), &serde_json::json!({}))
-            .await
-            .unwrap();
+        repo.create(
+            type_id,
+            &format!("Entity {}", i),
+            &serde_json::json!({}),
+            &serde_json::json!({}),
+        )
+        .await
+        .unwrap();
     }
 
     let recent = repo.list_recent(3).await.unwrap();
@@ -172,7 +244,12 @@ async fn test_search_semantic_with_enough_data() {
 
     for i in 0..120 {
         let entity = repo
-            .create(type_id, &format!("Vec {}", i), &serde_json::json!({}), &serde_json::json!({}))
+            .create(
+                type_id,
+                &format!("Vec {}", i),
+                &serde_json::json!({}),
+                &serde_json::json!({}),
+            )
             .await
             .unwrap();
         let emb = if i == 60 {

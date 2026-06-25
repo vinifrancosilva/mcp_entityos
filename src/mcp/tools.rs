@@ -2,7 +2,6 @@ use rmcp::{ErrorData as McpError, schemars};
 use serde::Deserialize;
 use serde_json::json;
 
-
 pub fn internal_error(msg: impl Into<String>) -> McpError {
     let msg: String = msg.into();
     McpError::internal_error("internal_error", Some(json!({"error": msg})))
@@ -132,6 +131,14 @@ pub struct GetRelatedEntitiesParams {
     #[schemars(description = "Maximum number of results")]
     #[serde(default = "default_limit")]
     pub limit: usize,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct SelectDomainParams {
+    #[schemars(
+        description = "Title of the Domain entity to select, or 'graph' to switch to unrestricted graph scope"
+    )]
+    pub domain: String,
 }
 
 fn default_direction() -> String {

@@ -146,12 +146,11 @@ impl EntityRepository {
     ) -> Result<Option<Entity>, sqlx::Error> {
         let mut tx = self.pool.begin().await?;
 
-        let current = sqlx::query_as::<_, Entity>(
-            "SELECT * FROM entities WHERE id = $1 FOR UPDATE",
-        )
-        .bind(id)
-        .fetch_optional(&mut *tx)
-        .await?;
+        let current =
+            sqlx::query_as::<_, Entity>("SELECT * FROM entities WHERE id = $1 FOR UPDATE")
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await?;
 
         let current = match current {
             Some(e) => e,
@@ -195,12 +194,10 @@ impl EntityRepository {
     }
 
     pub async fn list_recent(&self, limit: usize) -> Result<Vec<Entity>, sqlx::Error> {
-        sqlx::query_as::<_, Entity>(
-            "SELECT * FROM entities ORDER BY updated_at DESC LIMIT $1",
-        )
-        .bind(limit as i64)
-        .fetch_all(&self.pool)
-        .await
+        sqlx::query_as::<_, Entity>("SELECT * FROM entities ORDER BY updated_at DESC LIMIT $1")
+            .bind(limit as i64)
+            .fetch_all(&self.pool)
+            .await
     }
 
     pub async fn delete(&self, id: Uuid) -> Result<bool, sqlx::Error> {
@@ -209,5 +206,23 @@ impl EntityRepository {
             .execute(&self.pool)
             .await?;
         Ok(result.rows_affected() > 0)
+    }
+
+    pub async fn list_by_type_name(
+        &self,
+        type_name: &str,
+        limit: i64,
+    ) -> Result<Vec<Entity>, sqlx::Error> {
+        sqlx::query_as::<_, Entity>(
+            r#"SELECT e.* FROM entities e
+               JOIN entity_types t ON e.type_id = t.id
+               WHERE t.name = $1
+               ORDER BY e.title
+               LIMIT $2"#,
+        )
+        .bind(type_name)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await
     }
 }

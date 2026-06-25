@@ -102,7 +102,10 @@ async fn test_search_by_type() {
 
     let search_service = SearchService::new(EntityRepository::new(pool), empty_embedding_service());
 
-    let results = search_service.search("alpha", Some("task"), None, 10).await.unwrap();
+    let results = search_service
+        .search("alpha", Some("task"), None, 10)
+        .await
+        .unwrap();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].title, "Task Alpha");
 }

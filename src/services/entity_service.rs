@@ -29,7 +29,10 @@ impl EntityService {
         }
     }
 
-    pub async fn get_by_id(&self, id: uuid::Uuid) -> Result<Option<EntityWithRelations>, sqlx::Error> {
+    pub async fn get_by_id(
+        &self,
+        id: uuid::Uuid,
+    ) -> Result<Option<EntityWithRelations>, sqlx::Error> {
         let entity = match self.repo.get_by_id(id).await? {
             Some(e) => e,
             None => return Ok(None),
@@ -52,8 +55,12 @@ impl EntityService {
             .await?
             .ok_or_else(|| anyhow::anyhow!("Entity type '{}' not found", params.type_name))?;
 
-        let content = params.content_json.unwrap_or(serde_json::Value::Object(Default::default()));
-        let metadata = params.metadata_json.unwrap_or(serde_json::Value::Object(Default::default()));
+        let content = params
+            .content_json
+            .unwrap_or(serde_json::Value::Object(Default::default()));
+        let metadata = params
+            .metadata_json
+            .unwrap_or(serde_json::Value::Object(Default::default()));
 
         self.validate_content(&entity_type, &content)?;
 
@@ -76,11 +83,10 @@ impl EntityService {
         if let Some(ref content) = content_json {
             let entity = self.repo.get_by_id(id).await?;
             if let Some(e) = entity {
-                let entity_type = self
-                    .type_repo
-                    .get_by_id(e.type_id)
-                    .await?
-                    .ok_or_else(|| anyhow::anyhow!("Entity type not found for id {}", e.type_id))?;
+                let entity_type =
+                    self.type_repo.get_by_id(e.type_id).await?.ok_or_else(|| {
+                        anyhow::anyhow!("Entity type not found for id {}", e.type_id)
+                    })?;
                 self.validate_content(&entity_type, content)?;
             }
         }
@@ -115,10 +121,7 @@ impl EntityService {
         let repo = self.repo.clone();
 
         tokio::spawn(async move {
-            match embedding_service
-                .generate_embedding(&title, &content)
-                .await
-            {
+            match embedding_service.generate_embedding(&title, &content).await {
                 Ok(embedding) => {
                     if let Err(e) = repo.upsert_embedding(entity_id, &embedding).await {
                         tracing::warn!(
@@ -148,9 +151,9 @@ impl EntityService {
             if !obj.is_empty() {
                 let schema = entity_type.schema_json.clone();
                 let validator = validator_for(&schema)?;
-                validator.validate(content).map_err(|e| {
-                    anyhow::anyhow!("Content validation failed: {}", e)
-                })?;
+                validator
+                    .validate(content)
+                    .map_err(|e| anyhow::anyhow!("Content validation failed: {}", e))?;
             }
         }
         Ok(())

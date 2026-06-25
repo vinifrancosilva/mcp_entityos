@@ -41,7 +41,12 @@ impl TypeRepository {
         .bind(&params.name)
         .bind(&params.category)
         .bind(params.description.as_deref().unwrap_or(""))
-        .bind(params.schema_json.as_ref().unwrap_or(&serde_json::Value::Object(Default::default())))
+        .bind(
+            params
+                .schema_json
+                .as_ref()
+                .unwrap_or(&serde_json::Value::Object(Default::default())),
+        )
         .fetch_one(&self.pool)
         .await
     }
@@ -54,12 +59,11 @@ impl TypeRepository {
     ) -> Result<Option<EntityType>, sqlx::Error> {
         let mut tx = self.pool.begin().await?;
 
-        let current = sqlx::query_as::<_, EntityType>(
-            "SELECT * FROM entity_types WHERE id = $1 FOR UPDATE",
-        )
-        .bind(id)
-        .fetch_optional(&mut *tx)
-        .await?;
+        let current =
+            sqlx::query_as::<_, EntityType>("SELECT * FROM entity_types WHERE id = $1 FOR UPDATE")
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await?;
 
         let current = match current {
             Some(t) => t,

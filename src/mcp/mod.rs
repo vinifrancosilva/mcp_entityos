@@ -8,19 +8,20 @@ use rmcp::{
 };
 use serde_json::json;
 
-use crate::models::entity::CreateEntityParams;
+use crate::models::entity::{CreateEntityParams, Entity};
 use crate::models::entity_relation::{CreateRelationParams, RelationType};
 use crate::models::entity_type::CreateEntityTypeParams;
-use std::str::FromStr;
 use crate::services::entity_service::EntityService;
 use crate::services::relation_service::RelationService;
 use crate::services::search_service::SearchService;
 use crate::services::type_service::TypeService;
+use std::str::FromStr;
+use std::sync::{Arc, RwLock};
 
 use tools::{
     CreateEntityToolParams, CreateEntityTypeToolParams, CreateRelationToolParams,
     DeleteEntityParams, GetEntityParams, GetRelatedEntitiesParams, RemoveRelationParams,
-    SearchEntitiesParams, UpdateEntityToolParams, UpdateEntityTypeToolParams,
+    SearchEntitiesParams, SelectDomainParams, UpdateEntityToolParams, UpdateEntityTypeToolParams,
     UpsertEntityParams, internal_error, json_result_safe,
 };
 
@@ -30,6 +31,7 @@ pub struct McpServer {
     pub relation_service: RelationService,
     pub search_service: SearchService,
     pub type_service: TypeService,
+    pub current_domain: Arc<RwLock<Option<Entity>>>,
 }
 
 fn text_result(json: String) -> CallToolResult {
@@ -43,8 +45,10 @@ impl McpServer {
         &self,
         Parameters(params): Parameters<GetEntityParams>,
     ) -> Result<CallToolResult, McpError> {
-        let id: uuid::Uuid =
-            params.entity_id.parse().map_err(|_| internal_error("Invalid entity_id UUID format"))?;
+        let id: uuid::Uuid = params
+            .entity_id
+            .parse()
+            .map_err(|_| internal_error("Invalid entity_id UUID format"))?;
 
         let result = self
             .entity_service
@@ -53,12 +57,16 @@ impl McpServer {
             .map_err(|e| internal_error(e.to_string()))?;
 
         match result {
-            Some(entity_with_relations) => Ok(text_result(json_result_safe(&entity_with_relations))),
+            Some(entity_with_relations) => {
+                Ok(text_result(json_result_safe(&entity_with_relations)))
+            }
             None => Err(internal_error("Entity not found")),
         }
     }
 
-    #[tool(description = "Search entities by text and semantic similarity. Supports filtering by type or category")]
+    #[tool(
+        description = "Search entities by text and semantic similarity. When a domain is active, results are scoped to entities related to that domain"
+    )]
     pub async fn search_entities(
         &self,
         Parameters(params): Parameters<SearchEntitiesParams>,
@@ -76,10 +84,38 @@ impl McpServer {
             .await
             .map_err(|e| internal_error(e.to_string()))?;
 
-        Ok(text_result(json_result_safe(&results)))
+        let domain_id = self
+            .current_domain
+            .read()
+            .map_err(|e| internal_error(e.to_string()))?
+            .as_ref()
+            .map(|d| d.id);
+
+        match domain_id {
+            Some(domain_id) => {
+                let related = self
+                    .relation_service
+                    .get_related_entities(domain_id, None, "both", 1, 200)
+                    .await
+                    .map_err(|e| internal_error(e.to_string()))?;
+
+                let domain_related_ids: std::collections::HashSet<uuid::Uuid> =
+                    related.iter().map(|r| r.id).collect();
+
+                let filtered: Vec<_> = results
+                    .into_iter()
+                    .filter(|e| domain_related_ids.contains(&e.id))
+                    .collect();
+
+                Ok(text_result(json_result_safe(&filtered)))
+            }
+            None => Ok(text_result(json_result_safe(&results))),
+        }
     }
 
-    #[tool(description = "Create a new entity of a given type. An embedding is generated in the background")]
+    #[tool(
+        description = "Create a new entity of a given type. When a domain is active, automatically creates a belongs_to relation to the domain"
+    )]
     pub async fn create_entity(
         &self,
         Parameters(params): Parameters<CreateEntityToolParams>,
@@ -95,7 +131,45 @@ impl McpServer {
             .await
             .map_err(|e| internal_error(e.to_string()))?;
 
-        Ok(text_result(json_result_safe(&result)))
+        let domain_opt = {
+            let guard = self
+                .current_domain
+                .read()
+                .map_err(|e| internal_error(e.to_string()))?;
+            guard.clone()
+        };
+
+        match domain_opt {
+            Some(ref domain_entity) => {
+                let relation_result = self
+                    .relation_service
+                    .create(CreateRelationParams {
+                        source_entity_id: result.id,
+                        target_entity_id: domain_entity.id,
+                        relation_type: RelationType::BelongsTo,
+                    })
+                    .await;
+
+                if let Err(e) = relation_result {
+                    tracing::warn!(
+                        entity_id = %result.id,
+                        domain_id = %domain_entity.id,
+                        error = %e,
+                        "Failed to create belongs_to relation on entity creation"
+                    );
+                }
+
+                Ok(text_result(
+                    json!({
+                        "entity": &result,
+                        "auto_related_to_domain": true,
+                        "domain": domain_entity.title
+                    })
+                    .to_string(),
+                ))
+            }
+            None => Ok(text_result(json_result_safe(&result))),
+        }
     }
 
     #[tool(description = "Update an existing entity. Only provided fields are changed")]
@@ -103,8 +177,10 @@ impl McpServer {
         &self,
         Parameters(params): Parameters<UpdateEntityToolParams>,
     ) -> Result<CallToolResult, McpError> {
-        let id: uuid::Uuid =
-            params.entity_id.parse().map_err(|_| internal_error("Invalid entity_id UUID format"))?;
+        let id: uuid::Uuid = params
+            .entity_id
+            .parse()
+            .map_err(|_| internal_error("Invalid entity_id UUID format"))?;
 
         let result = self
             .entity_service
@@ -118,7 +194,9 @@ impl McpServer {
         }
     }
 
-    #[tool(description = "Search for an existing entity by title and type, update if found, create if not")]
+    #[tool(
+        description = "Search for an existing entity by title and type, update if found, create if not"
+    )]
     pub async fn upsert_entity(
         &self,
         Parameters(params): Parameters<UpsertEntityParams>,
@@ -158,8 +236,10 @@ impl McpServer {
         &self,
         Parameters(params): Parameters<DeleteEntityParams>,
     ) -> Result<CallToolResult, McpError> {
-        let id: uuid::Uuid =
-            params.entity_id.parse().map_err(|_| internal_error("Invalid entity_id UUID format"))?;
+        let id: uuid::Uuid = params
+            .entity_id
+            .parse()
+            .map_err(|_| internal_error("Invalid entity_id UUID format"))?;
 
         let deleted = self
             .entity_service
@@ -211,8 +291,10 @@ impl McpServer {
         &self,
         Parameters(params): Parameters<RemoveRelationParams>,
     ) -> Result<CallToolResult, McpError> {
-        let id: uuid::Uuid =
-            params.relation_id.parse().map_err(|_| internal_error("Invalid relation_id UUID format"))?;
+        let id: uuid::Uuid = params
+            .relation_id
+            .parse()
+            .map_err(|_| internal_error("Invalid relation_id UUID format"))?;
 
         let deleted = self
             .relation_service
@@ -229,7 +311,9 @@ impl McpServer {
         }
     }
 
-    #[tool(description = "Get entities related to a given entity through the relationship graph. Supports direction filtering, depth-limited recursive traversal, and relation type filtering")]
+    #[tool(
+        description = "Get entities related to a given entity through the relationship graph. Supports direction filtering, depth-limited recursive traversal, and relation type filtering"
+    )]
     pub async fn get_related_entities(
         &self,
         Parameters(params): Parameters<GetRelatedEntitiesParams>,
@@ -247,7 +331,13 @@ impl McpServer {
 
         let results = self
             .relation_service
-            .get_related_entities(id, relation_type, &params.direction, params.depth, params.limit)
+            .get_related_entities(
+                id,
+                relation_type,
+                &params.direction,
+                params.depth,
+                params.limit,
+            )
             .await
             .map_err(|e| internal_error(e.to_string()))?;
 
@@ -289,8 +379,10 @@ impl McpServer {
         &self,
         Parameters(params): Parameters<UpdateEntityTypeToolParams>,
     ) -> Result<CallToolResult, McpError> {
-        let id: uuid::Uuid =
-            params.type_id.parse().map_err(|_| internal_error("Invalid type_id UUID format"))?;
+        let id: uuid::Uuid = params
+            .type_id
+            .parse()
+            .map_err(|_| internal_error("Invalid type_id UUID format"))?;
 
         let result = self
             .type_service
@@ -301,6 +393,47 @@ impl McpServer {
         match result {
             Some(entity_type) => Ok(text_result(json_result_safe(&entity_type))),
             None => Err(internal_error("Entity type not found")),
+        }
+    }
+
+    #[tool(
+        description = "Select a Domain entity as the current session scope. Use 'graph' to return to unrestricted graph scope"
+    )]
+    pub async fn select_domain(
+        &self,
+        Parameters(params): Parameters<SelectDomainParams>,
+    ) -> Result<CallToolResult, McpError> {
+        if params.domain == "graph" {
+            *self
+                .current_domain
+                .write()
+                .map_err(|e| internal_error(e.to_string()))? = None;
+            return Ok(text_result(
+                json!({"scope": "graph", "message": "Switched to graph scope"}).to_string(),
+            ));
+        }
+
+        let results = self
+            .search_service
+            .search(&params.domain, Some("Domain"), None, 1)
+            .await
+            .map_err(|e| internal_error(e.to_string()))?;
+
+        match results.into_iter().next() {
+            Some(domain_entity) => {
+                let title = domain_entity.title.clone();
+                *self
+                    .current_domain
+                    .write()
+                    .map_err(|e| internal_error(e.to_string()))? = Some(domain_entity);
+                Ok(text_result(
+                    json!({"scope": "domain", "current_domain": title}).to_string(),
+                ))
+            }
+            None => Err(internal_error(format!(
+                "Domain '{}' not found",
+                params.domain
+            ))),
         }
     }
 }
@@ -340,6 +473,9 @@ impl ServerHandler for McpServer {
                 RawResource::new("entity://graph", "graph")
                     .with_description("Graph overview and statistics")
                     .no_annotation(),
+                RawResource::new("entity://context", "context")
+                    .with_description("Current session scope, active domain, and available domains")
+                    .no_annotation(),
             ],
             next_cursor: None,
             meta: None,
@@ -358,6 +494,9 @@ impl ServerHandler for McpServer {
             "entity://recent" => resources::recent_resource(&self.search_service).await,
             "entity://graph" => {
                 resources::graph_resource(&self.type_service, &self.search_service).await
+            }
+            "entity://context" => {
+                resources::context_resource(&self.search_service, &self.current_domain).await
             }
             _ => {
                 return Err(McpError::resource_not_found(

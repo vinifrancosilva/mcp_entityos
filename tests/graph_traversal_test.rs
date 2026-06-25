@@ -10,7 +10,12 @@ async fn create_test_entity(pool: &sqlx::PgPool, title: &str, type_name: &str) -
     let type_id = common::get_seeded_type_id(pool, type_name).await;
     let repo = EntityRepository::new(pool.clone());
     let entity = repo
-        .create(type_id, title, &serde_json::json!({}), &serde_json::json!({}))
+        .create(
+            type_id,
+            title,
+            &serde_json::json!({}),
+            &serde_json::json!({}),
+        )
         .await
         .unwrap();
     entity.id
@@ -145,8 +150,14 @@ async fn test_depth_2_traversal() {
 
     assert_eq!(related.len(), 2, "Expected B and C with depth=2 from A");
     let titles: Vec<&str> = related.iter().map(|r| r.title.as_str()).collect();
-    assert!(titles.contains(&"Entity B"), "Should contain direct relation B at depth 1");
-    assert!(titles.contains(&"Entity C"), "Should contain transitive relation C at depth 2");
+    assert!(
+        titles.contains(&"Entity B"),
+        "Should contain direct relation B at depth 1"
+    );
+    assert!(
+        titles.contains(&"Entity C"),
+        "Should contain transitive relation C at depth 2"
+    );
 }
 
 #[tokio::test]
@@ -186,7 +197,11 @@ async fn test_relation_type_filter() {
         .await
         .unwrap();
 
-    assert_eq!(related.len(), 1, "Expected only 1 result when filtering by DependsOn");
+    assert_eq!(
+        related.len(),
+        1,
+        "Expected only 1 result when filtering by DependsOn"
+    );
     assert_eq!(related[0].title, "Entity B");
     assert_eq!(related[0].relation_type, RelationType::DependsOn);
 }
@@ -251,8 +266,18 @@ async fn test_direction_both() {
         .await
         .unwrap();
 
-    assert_eq!(related.len(), 2, "Expected 2 results with direction=both from A");
+    assert_eq!(
+        related.len(),
+        2,
+        "Expected 2 results with direction=both from A"
+    );
     let titles: Vec<&str> = related.iter().map(|r| r.title.as_str()).collect();
-    assert!(titles.contains(&"Entity B"), "Should contain outgoing relation B");
-    assert!(titles.contains(&"Entity C"), "Should contain incoming relation C");
+    assert!(
+        titles.contains(&"Entity B"),
+        "Should contain outgoing relation B"
+    );
+    assert!(
+        titles.contains(&"Entity C"),
+        "Should contain incoming relation C"
+    );
 }

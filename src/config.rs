@@ -53,23 +53,19 @@ impl Config {
             Ok(contents) => toml::from_str::<Config>(&contents)?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config {
                 database: DatabaseConfig {
-                    url: std::env::var("DATABASE_URL").map_err(|_| {
-                        ConfigError::MissingEnv("DATABASE_URL".into())
-                    })?,
+                    url: std::env::var("DATABASE_URL")
+                        .map_err(|_| ConfigError::MissingEnv("DATABASE_URL".into()))?,
                 },
                 server: ServerConfig {
-                    host: std::env::var("SERVER_HOST")
-                        .unwrap_or_else(|_| "0.0.0.0".into()),
+                    host: std::env::var("SERVER_HOST").unwrap_or_else(|_| "0.0.0.0".into()),
                     port: std::env::var("SERVER_PORT")
                         .ok()
                         .and_then(|p| p.parse().ok())
                         .unwrap_or(3000),
                 },
                 mcp: McpConfig {
-                    name: std::env::var("MCP_NAME")
-                        .unwrap_or_else(|_| "EntityOS".into()),
-                    version: std::env::var("MCP_VERSION")
-                        .unwrap_or_else(|_| "0.1.0".into()),
+                    name: std::env::var("MCP_NAME").unwrap_or_else(|_| "EntityOS".into()),
+                    version: std::env::var("MCP_VERSION").unwrap_or_else(|_| "0.1.0".into()),
                 },
                 openai: OpenAiConfig {
                     api_key: std::env::var("OPENAI_API_KEY").unwrap_or_default(),
@@ -102,7 +98,6 @@ impl Config {
     }
 
     pub fn openai_api_key(&self) -> String {
-        std::env::var("OPENAI_API_KEY")
-            .unwrap_or_else(|_| self.openai.api_key.clone())
+        std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| self.openai.api_key.clone())
     }
 }

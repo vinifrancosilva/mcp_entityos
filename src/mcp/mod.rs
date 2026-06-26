@@ -20,19 +20,34 @@ use std::sync::{Arc, RwLock};
 
 use tools::{
     CreateEntityToolParams, CreateEntityTypeToolParams, CreateRelationToolParams,
-    DeleteEntityParams, GetEntityParams, GetRelatedEntitiesParams,
-    RemoveRelationParams, SearchEntitiesParams, SelectDomainParams,
-    SwitchDomainParams, UpdateEntityToolParams, UpdateEntityTypeToolParams, UpsertEntityParams,
-    internal_error, json_result_safe,
+    DeleteEntityParams, GetEntityParams, GetRelatedEntitiesParams, RemoveRelationParams,
+    SearchEntitiesParams, SelectDomainParams, SwitchDomainParams, UpdateEntityToolParams,
+    UpdateEntityTypeToolParams, UpsertEntityParams, internal_error, json_result_safe,
 };
 
-#[derive(Clone)]
 pub struct McpServer {
     pub entity_service: EntityService,
     pub relation_service: RelationService,
     pub search_service: SearchService,
     pub type_service: TypeService,
+    /// Session-scoped domain state.
+    ///
+    /// Streamable HTTP creates one handler instance per MCP session. Our manual
+    /// Clone impl intentionally resets this field so each session gets isolated
+    /// domain scope while the underlying services remain shared.
     pub current_domain: Arc<RwLock<Option<Entity>>>,
+}
+
+impl Clone for McpServer {
+    fn clone(&self) -> Self {
+        Self {
+            entity_service: self.entity_service.clone(),
+            relation_service: self.relation_service.clone(),
+            search_service: self.search_service.clone(),
+            type_service: self.type_service.clone(),
+            current_domain: Arc::new(RwLock::new(None)),
+        }
+    }
 }
 
 fn text_result(json: String) -> CallToolResult {
@@ -466,9 +481,7 @@ impl McpServer {
                 .current_domain
                 .write()
                 .map_err(|e| internal_error(e.to_string()))? = None;
-            return Ok(text_result(
-                json!({"scope": "graph"}).to_string(),
-            ));
+            return Ok(text_result(json!({"scope": "graph"}).to_string()));
         }
 
         let results = self

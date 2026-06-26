@@ -147,14 +147,14 @@ impl EntityService {
         entity_type: &EntityType,
         content: &serde_json::Value,
     ) -> Result<(), anyhow::Error> {
-        if let Some(obj) = entity_type.schema_json.as_object() {
-            if !obj.is_empty() {
-                let schema = entity_type.schema_json.clone();
-                let validator = validator_for(&schema)?;
-                validator
-                    .validate(content)
-                    .map_err(|e| anyhow::anyhow!("Content validation failed: {}", e))?;
-            }
+        if let Some(obj) = entity_type.schema_json.as_object()
+            && !obj.is_empty()
+        {
+            let schema = entity_type.schema_json.clone();
+            let validator = validator_for(&schema)?;
+            validator
+                .validate(content)
+                .map_err(|e| anyhow::anyhow!("Content validation failed: {}", e))?;
         }
         Ok(())
     }

@@ -261,5 +261,5 @@ async fn test_search_semantic_with_enough_data() {
     }
 
     let results = repo.search_semantic(&target_embedding, 5).await.unwrap();
-    assert!(results.len() >= 1);
+    assert!(!results.is_empty());
 }

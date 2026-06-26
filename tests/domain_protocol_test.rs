@@ -81,23 +81,19 @@ async fn test_select_domain_switches_to_graph_scope() {
     common::serial_clean_db(&pool).await;
     create_domain_entity(&pool, "CRM").await;
 
-    let server = build_server(pool).await;
+    let server = build_server(pool.clone()).await;
 
     // First select a domain
+    let domain_entity = sqlx::query_as::<_, mcp_entityos::models::entity::Entity>(
+        "SELECT * FROM entities WHERE title = 'CRM'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
     {
         let mut domain = server.current_domain.write().unwrap();
-        *domain = Some(
-            sqlx::query_as::<_, mcp_entityos::models::entity::Entity>(
-                "SELECT * FROM entities WHERE title = 'CRM'",
-            )
-            .fetch_one(
-                &sqlx::PgPool::connect("postgres://postgres:postgres@localhost:5432/entityos_test")
-                    .await
-                    .unwrap(),
-            )
-            .await
-            .unwrap(),
-        );
+        *domain = Some(domain_entity);
     }
 
     // Switch to graph scope

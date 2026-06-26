@@ -82,10 +82,10 @@ impl Config {
         if let Ok(host) = std::env::var("SERVER_HOST") {
             config.server.host = host;
         }
-        if let Ok(port_str) = std::env::var("SERVER_PORT") {
-            if let Ok(port) = port_str.parse() {
-                config.server.port = port;
-            }
+        if let Ok(port_str) = std::env::var("SERVER_PORT")
+            && let Ok(port) = port_str.parse()
+        {
+            config.server.port = port;
         }
         if let Ok(api_key) = std::env::var("OPENAI_API_KEY") {
             config.openai.api_key = api_key;

@@ -55,12 +55,13 @@ pub async fn serial_clean_db(pool: &PgPool) {
     .expect("Failed to re-seed entity types");
 }
 
+#[allow(dead_code)]
 pub async fn get_seeded_type_id(pool: &PgPool, name: &str) -> uuid::Uuid {
     let row: (uuid::Uuid,) = sqlx::query_as("SELECT id FROM entity_types WHERE name = $1")
         .bind(name)
         .fetch_one(pool)
         .await
-        .expect(&format!("Seeded type '{}' not found", name));
+        .unwrap_or_else(|_| panic!("Seeded type '{}' not found", name));
 
     row.0
 }

@@ -1,5 +1,5 @@
-use mcp_entityos::mcp::tools;
 use mcp_entityos::mcp::McpServer;
+use mcp_entityos::mcp::tools;
 use mcp_entityos::repositories;
 use mcp_entityos::services;
 use rmcp::handler::server::wrapper::Parameters;
@@ -259,7 +259,10 @@ async fn test_context_initial_state() {
     let domains = json["available_domains"].as_array().unwrap();
     assert_eq!(domains.len(), 2);
 
-    let titles: Vec<&str> = domains.iter().map(|d| d["title"].as_str().unwrap()).collect();
+    let titles: Vec<&str> = domains
+        .iter()
+        .map(|d| d["title"].as_str().unwrap())
+        .collect();
     assert!(titles.contains(&"CRM"));
     assert!(titles.contains(&"Projects"));
 }
